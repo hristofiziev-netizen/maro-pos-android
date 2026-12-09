@@ -262,9 +262,9 @@ $('send').onclick=async()=>{
  if(!cur.table&&cur.type==='Dine in'){toast('Enter a table number first');$('tbl').focus();return}
  const rows=[{t:pad(now(),`Guests: ${cur.guests}`)},...(cur.server?[{t:`Server: ${cur.server}`}]:[]),{t:''},{t:cur.type==='To go'?'** TO GO **':'TABLE '+cur.table,big:1,b:1,c:1},{t:'-'.repeat(W())}];
  items.forEach(l=>{rows.push({t:`${l.qty} x ${l.name}`,big:1,b:1});
-  if(l.temp)rows.push({t:'   '+l.temp.toUpperCase(),b:1,tall:1});
-  l.addons.forEach(a=>rows.push({t:'   + '+a[0],b:1,tall:1}));
-  if(l.note)wrap((l.allergy?'!! ALLERGY: ':'   * ')+l.note).forEach(t=>rows.push({t,red:l.allergy||0,b:1,tall:1}));
+  if(l.temp)rows.push({t:'  '+l.temp.toUpperCase(),b:1,big:1});
+  l.addons.forEach(a=>rows.push({t:'  + '+a[0],b:1,big:1}));
+  if(l.note)wrap((l.allergy?'!! ALLERGY: ':'  * ')+l.note,Math.floor(W()/2)).forEach(t=>rows.push({t,red:l.allergy||0,b:1,big:1}));
   rows.push({t:''})});
  if(cur.lines.some(l=>l.sent))rows.push({t:'(Add-on to earlier order)',red:1});
  try{await printRows(rows);items.forEach(l=>l.sent=true);persist();renderTicket();toast('Sent to kitchen ✓')}catch(e){fail(e)}
