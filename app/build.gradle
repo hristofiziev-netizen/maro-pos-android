@@ -10,6 +10,23 @@ android {
         versionCode 19
         versionName '3.3'
     }
+    signingConfigs {
+        maro {
+            def ks = System.getenv('MARO_KEYSTORE')
+            if (ks && new File(ks).exists()) {
+                storeFile new File(ks)
+                storePassword System.getenv('MARO_KEY_PASSWORD')
+                keyAlias 'maro'
+                keyPassword System.getenv('MARO_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            def ks = System.getenv('MARO_KEYSTORE')
+            if (ks && new File(ks).exists()) signingConfig signingConfigs.maro
+        }
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

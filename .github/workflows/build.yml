@@ -17,7 +17,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Load permanent signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/maro.jks
+            echo "MARO_KEYSTORE=$RUNNER_TEMP/maro.jks" >> $GITHUB_ENV
+          else
+            echo "::warning::KEYSTORE_B64 secret not set - using a temporary key"
+          fi
       - run: gradle assembleDebug --no-daemon
+        env:
+          MARO_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       - run: cp app/build/outputs/apk/debug/app-debug.apk MaroPOS.apk
       - uses: softprops/action-gh-release@v2
         with:
