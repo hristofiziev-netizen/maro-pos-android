@@ -193,6 +193,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   </div>
   <div class="apane" id="pEmp" hidden>
     <button class="big" id="eAdd" style="min-height:64px;font-size:20px">+ Add employee</button>
+    <button class="big" id="ePins" style="min-height:56px;font-size:17px;background:var(--card);margin-top:8px">Change POS & manager PINs</button>
     <div class="card" id="eList"></div>
   </div>
 </div>
@@ -268,6 +269,13 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 <div class="modal" id="mUpd"><div class="box">
   <h2>New version available</h2><p id="updP">A new version of Maro POS is ready. Your sales and settings stay on this tablet.</p>
   <div class="row"><button id="updLater">Later</button><button class="pri" id="updGo">Update now</button></div>
+</div></div>
+<div class="modal" id="mPins"><div class="box">
+  <h2>Change PINs</h2>
+  <p style="color:var(--mute);margin-top:0">Employee PINs are changed by tapping Edit on each employee.</p>
+  <label for="pPos">POS login PIN (servers, exactly 4 digits)</label><input id="pPos" inputmode="numeric" maxlength="4" autocomplete="off">
+  <label for="pAdm">Manager PIN (4–8 digits, entered then OK)</label><input id="pAdm" inputmode="numeric" maxlength="8" autocomplete="off">
+  <div class="row"><button id="pCancel">Cancel</button><button class="pri" id="pSave">Save PINs</button></div>
 </div></div>
 <div class="modal" id="mAsk"><div class="box">
   <h2 id="askT"></h2><p id="askP"></p>
@@ -710,20 +718,20 @@ $('shareApp').onclick=$('adShare').onclick=async()=>{const txt='Download the Mar
  if(window.AndroidShare){window.AndroidShare.share(txt);return}
  try{if(navigator.share){await navigator.share({title:'Maro POS',text:txt});return}}catch(e){}
  try{await navigator.clipboard.writeText(APP_URL);toast('Download link copied')}catch(e){toast(APP_URL,6000)}};
-const PIN='3333',ADMIN_PIN='1111';let entry='';
+let pins=Object.assign({pos:'3333',admin:'1111'},load('maro.pins',{}));let entry='';
 const view=v=>{document.body.dataset.v=v};
 function drawDots(){$('dots').innerHTML=Array.from({length:Math.max(4,entry.length)},(_,i)=>`<i class="${i<entry.length?'f':''}"></i>`).join('')}
 $('pad').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>`<button data-k="${k}"${k==='OK'?' class="okk"':''}>${k}</button>`).join('');
 function badPin(){const d=$('dots');d.classList.remove('err');void d.offsetWidth;d.classList.add('err');setTimeout(()=>{entry='';drawDots()},350)}
 function submitPin(){const e=entry;entry='';drawDots();
- if(e===PIN){showFloor();return}
- if(e===ADMIN_PIN){openAdmin();return}
+ if(e===pins.pos){showFloor();return}
+ if(e===pins.admin){openAdmin();return}
  const emp=load('maro.emps',[]).find(x=>x.pin===e&&x.active!==false);
  if(emp){openClock(emp);return}
  entry=e;badPin()}
 $('pad').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
  if(k==='⌫')entry=entry.slice(0,-1);else if(k==='OK'){if(entry)submitPin();return}else if(entry.length<8)entry+=k;drawDots();
- if(entry===PIN)submitPin()};
+ if(entry===pins.pos)submitPin()};
 const PLANS=[
  {name:'Level 1',w:1190,y0:100,h:1800,size:9.4,tables:[['19',150,203],['20',487,200],['21',487,316],['22',487,432],['10',817,198],['11',1031,198],['12',1031,314],['13',1032,462],['13a',1033,578],
   ['18',151,729],['17a',367,728],['17',488,728],['16',818,726],['14',1033,725],
@@ -992,7 +1000,7 @@ $('emCancel').onclick=()=>$('mEmp').classList.remove('on');
 $('emSave').onclick=()=>{const es=load('maro.emps',[]);const name=$('emName').value.trim(),pin=$('emPin').value.trim();
  if(!name){toast('Enter a name');return}
  if(!/^\d{4,8}$/.test(pin)){toast('PIN must be 4–8 digits');return}
- if(pin.startsWith(PIN)||pin===ADMIN_PIN||es.some(x=>x.pin===pin&&(!emEdit||x.id!==emEdit.id))){toast('That PIN is already in use');return}
+ if(pin.startsWith(pins.pos)||pin===pins.admin||es.some(x=>x.pin===pin&&(!emEdit||x.id!==emEdit.id))){toast('That PIN is already in use');return}
  const data={name,pin,phone:$('emPhone').value.trim(),role:$('emRole').value.trim(),rate:parseFloat($('emRate').value)||0,email:$('emEmail').value.trim(),active:true};
  if(emEdit){Object.assign(es.find(x=>x.id===emEdit.id),data)}else es.push(Object.assign({id:Date.now().toString(36)},data));
  save('maro.emps',es);$('mEmp').classList.remove('on');drawEmps();toast('Saved')};
@@ -1035,6 +1043,18 @@ $('tPrint').onclick=async()=>{if(!tsRange)tsRun();const R=cfg.rcols||48,P=(a,b)=
   rows.push({t:P('Total hours',tot.toFixed(2)),b:1});if(e.rate)rows.push({t:P(`Pay @ ${money(e.rate)}/hr`,money(tot*e.rate)),b:1})});
  const lab=laborSum(tsRange[0],tsRange[1]);rows.push(L,{t:P('TOTAL LABOR HOURS',lab.hrs.toFixed(2)),b:1},{t:P('TOTAL LABOR COST',money(lab.cost)),b:1});
  try{await printRows(rows,'receipt');toast('Timesheets printed ✓')}catch(e){fail(e)}};
+
+$('ePins').onclick=()=>{$('pPos').value=pins.pos;$('pAdm').value=pins.admin;$('mPins').classList.add('on')};
+$('pCancel').onclick=()=>$('mPins').classList.remove('on');
+$('pSave').onclick=async()=>{const pos=$('pPos').value.trim(),adm=$('pAdm').value.trim();
+ if(!/^\d{4}$/.test(pos)){toast('POS PIN must be exactly 4 digits');return}
+ if(!/^\d{4,8}$/.test(adm)){toast('Manager PIN must be 4–8 digits');return}
+ if(adm.startsWith(pos)){toast('Manager PIN can’t start with the POS PIN');return}
+ const es=load('maro.emps',[]);const clash=es.find(e=>e.pin&&(e.pin.startsWith(pos)||e.pin===adm));
+ if(clash){toast('Clashes with '+clash.name+'’s PIN — change that first');return}
+ if(pos===pins.pos&&adm===pins.admin){$('mPins').classList.remove('on');return}
+ if(!await ask('Save new PINs?','POS: '+pos+'  ·  Manager: '+adm+'. Write them down — the old ones stop working right away.'))return;
+ pins={pos,admin:adm};save('maro.pins',pins);$('mPins').classList.remove('on');toast('PINs updated ✓')};
 
 renderCats();renderGrid();renderTicket();drawDots();view('lock');
 // ---- in-app update check ----
