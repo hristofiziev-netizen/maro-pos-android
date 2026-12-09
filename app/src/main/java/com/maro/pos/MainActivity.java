@@ -14,7 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 
 public class MainActivity extends Activity {
-    private static final String POS_URL = "https://maro-pos.vercel.app";
+    private static final String POS_URL = "file:///android_asset/index.html";
     private WebView web;
 
     @Override

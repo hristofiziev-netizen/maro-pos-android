@@ -1,6 +1,6 @@
 # Maro POS (Android)
 
-Android wrapper for https://maro-pos.vercel.app that prints to the Star SP742
+Android POS app (screen in app/src/main/assets/index.html) that prints to the Star SP742
 kitchen printer over raw TCP port 9100 (Star Line Mode).
 
 Each push to `main` builds an APK and publishes it under Releases.

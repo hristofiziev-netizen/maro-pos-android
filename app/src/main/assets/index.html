@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Maro POS</title>
+<style>
+/* VOICE: calm, fast, built for a busy dinner rush
+   IDEA: a grill-side order pad and ticket rail
+   PICTURE: the order ticket itself, always visible on the right
+   COLOUR and TYPE: charcoal, warm paper, ember red accent; system sans
+   LAYOUT: categories top, item grid left, live ticket right; stacks on phones */
+:root{--bg:#1b1a18;--panel:#262422;--card:#302d2a;--ink:#f3efe8;--mute:#a59e94;--ember:#d9472b;--ok:#3f9b63;--paper:#faf7f1;--pink:#1a1a1a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:10px;min-height:44px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ember);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;background:var(--card);color:var(--ink);border:1px solid #4a4540;border-radius:10px;padding:10px;min-height:44px;width:100%}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto auto minmax(0,1fr);height:100vh}
+header{grid-column:1/-1;display:flex;gap:10px;align-items:center;padding:10px 14px;background:#121110}
+header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{color:var(--ember)}
+.pill{background:var(--card);padding:8px 14px;font-size:15px}
+#status{font-size:13px;color:var(--mute);white-space:nowrap}
+#status.ok{color:#7fd39d}#status.bad{color:#ff8a73}
+.cats{grid-column:1;display:flex;gap:8px;overflow-x:auto;padding:10px 14px;background:var(--panel)}
+.cats button{flex:none;background:var(--card);padding:0 16px;font-weight:600;font-size:15px}
+.cats button.on{background:var(--ember);color:#fff}
+.grid{grid-column:1;overflow-y:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start}
+.item{background:var(--card);padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;min-height:88px;font-weight:600;line-height:1.2}
+.item span{color:var(--mute);font-weight:500;font-size:15px;margin-top:6px}
+.item:active{transform:scale(.97);background:#3b3733}
+.ticket{grid-column:2;grid-row:2/4;background:var(--paper);color:#1a1816;display:flex;flex-direction:column}
+.thead{padding:12px 14px;border-bottom:2px dashed #cfc7ba;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.thead label{font-size:13px;color:#6b645b}
+.thead input,.thead select{background:#fff;color:#1a1816;border-color:#d8d0c3}
+.lines{flex:1;overflow-y:auto;padding:6px 14px;margin:0;list-style:none}
+.lines li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid #ece5d9}
+.lines .q{display:flex;gap:4px;align-items:center}
+.lines .q button{width:34px;min-height:34px;background:#ece5d9;font-weight:700}
+.lines .n{font-weight:600}.lines .m{font-size:13px;color:#6b645b}.lines .m.red{color:var(--ember);font-weight:700}
+.lines .p{white-space:nowrap;font-variant-numeric:tabular-nums}
+.lines .sent{opacity:.55}
+.empty{color:#8a8277;text-align:center;padding:40px 10px}
+.tot{padding:10px 14px;border-top:2px dashed #cfc7ba;font-variant-numeric:tabular-nums}
+.tot div{display:flex;justify-content:space-between}.tot .g{font-size:20px;font-weight:800;margin-top:4px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 14px}
+.acts button{font-weight:700;padding:12px}
+.send{background:var(--ember);color:#fff;grid-column:1/-1;font-size:18px;min-height:56px}
+.bill{background:#1a1816;color:#fff}.clr{background:#ece5d9}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}
+.box{background:var(--panel);border-radius:16px;padding:18px;width:min(520px,100%);max-height:90vh;overflow-y:auto}
+.box h2{margin:0 0 10px;font-size:22px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.opts button{background:var(--card);padding:0 14px}.opts button.on{background:var(--ember);color:#fff}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.row button{padding:0 18px;font-weight:700;background:var(--card)}.row .pri{background:var(--ember);color:#fff}
+.chk{display:flex;gap:10px;align-items:center;margin:8px 0}.chk input{width:24px;min-height:24px}
+small{color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:10;max-width:90vw}
+@media(max-width:820px){.app{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;height:auto}.ticket{grid-column:1;grid-row:auto}.grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>MARO <b>POS</b></h1>
+    <span id="status">Printer: not checked</span>
+    <button class="pill" id="openTabs">Open tables</button>
+    <button class="pill" id="openSet">Settings</button>
+  </header>
+  <nav class="cats" id="cats"></nav>
+  <main class="grid" id="grid"></main>
+  <aside class="ticket">
+    <div class="thead">
+      <div><label for="tbl">Table</label><input id="tbl" inputmode="numeric" placeholder="e.g. 12"></div>
+      <div><label for="gst">Guests</label><input id="gst" type="number" min="1" value="2"></div>
+      <div><label for="srv">Server</label><input id="srv" placeholder="Name"></div>
+      <div><label for="ord">Order type</label><select id="ord"><option>Dine in</option><option>To go</option></select></div>
+    </div>
+    <ul class="lines" id="lines"></ul>
+    <div class="tot" id="tot"></div>
+    <div class="acts">
+      <button class="send" id="send">Send to kitchen</button>
+      <button class="bill" id="billBtn">Print bill</button>
+      <button class="clr" id="close">Close table</button>
+    </div>
+  </aside>
+</div>
+
+<div class="modal" id="mItem"><div class="box">
+  <h2 id="miName"></h2>
+  <div id="miBody"></div>
+  <label for="miNote">Note for kitchen</label>
+  <input id="miNote" placeholder="e.g. no onions, sauce on side">
+  <div class="chk"><input type="checkbox" id="miAllergy"><label for="miAllergy">Allergy (prints in red)</label></div>
+  <div class="row"><button id="miCancel">Cancel</button><button class="pri" id="miAdd">Add to order</button></div>
+</div></div>
+
+<div class="modal" id="mSet"><div class="box">
+  <h2>Settings</h2>
+  <label for="ip">Printer IP address</label><input id="ip">
+  <label for="tax">Sales tax %</label><input id="tax" type="number" step="0.01">
+  <label for="svc">Service charge % (parties of 6 or more)</label><input id="svc" type="number">
+  <label for="cols">Characters per line</label><input id="cols" type="number">
+  <small>Printing goes to http://[IP]/StarWebPRNT/SendMessage (Star WebPRNT).</small>
+  <div class="row"><button id="test">Test print</button><button id="setCancel">Cancel</button><button class="pri" id="setSave">Save</button></div>
+</div></div>
+
+<div class="modal" id="mTabs"><div class="box">
+  <h2>Open tables</h2><div id="tabList"></div>
+  <div class="row"><button id="newTab">New table</button><button class="pri" id="tabsClose">Done</button></div>
+</div></div>
+
+<div class="modal" id="mAsk"><div class="box">
+  <h2 id="askT"></h2><p id="askP"></p>
+  <div class="row"><button id="askNo">Cancel</button><button class="pri" id="askYes">Yes</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+{
+const TEMP=['Rare','Med rare','Medium','Med well','Well done'];
+const ST={temp:true,addons:true}, T={temp:true};
+const MENU=[
+ {c:'Grill',items:[
+  ['Ribeye Steak 20oz',98,ST],['Bone-in Filet Mignon',68,ST],['Maro Cap Steak 8oz',75,ST],['Ribeye Center Cut',58,ST],
+  ['Skirt Steak',49,ST],['Hanger Steak',56,ST],['Filet Patagonia',53,ST],['Lamb Chops',52,T],['Secreto Iberico',52,T],
+  ['Japanese Wagyu 4oz',92,ST],['Japanese Wagyu 8oz',169,ST],['Veal Chop Milanese',84],['Rotisserie Chicken',39],
+  ['Salmon',42],['Branzino',47],['Estofado',47],['Maro\'s Burger',26,T],['Chicken Parmigiana',35]]},
+ {c:'Surf & Turf',items:[['Lobster Tail',35],['Tiger Shrimp (4)',24],['King Crab Legs',48]]},
+ {c:'Entradas',items:[['Edamame',13,{truffle:true}],['Shishito Peppers',17],['Artichoke',16],['Zucchini',14],['Green Beans',15],['Okra',16],['Fennel',16]]},
+ {c:'Empanadas',items:[['Chicken Empanada',6],['Beef Empanada',6],['Spinach Empanada',6],['Mushroom Empanada',6]]},
+ {c:'Starters',items:[['Grilled Sausage',24],['Gnocchi',24],['Beef Carpaccio',25],['Mushroom Soup',15]]},
+ {c:'Salads',items:[['Green Salad',15],['Chopped Wedge',17],['Grilled Octopus',28],['Blueberry Gorgonzola',16]]},
+ {c:'Risotti',items:[['Risotto Gorgonzola',29],['Risotto Pescatora',30],['Risotto Salsiccia e Funghi',28]]},
+ {c:'Pasta',items:[['Fettuccine Pescatora',45],['Spaghetti alla Checca',29],['Mushroom Ravioli',31],['Cavatelli Boscaiola',32],['Beef Ravioli',34],['Spaghetti Carbonara',29]]}
+];
+const ADDONS=[['Lobster tail',35],['Tiger shrimp (4)',24],['King crab legs',48]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+const money=n=>'$'+n.toFixed(2);
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+let cfg=Object.assign({ip:'192.168.0.142',tax:7.75,svc:20,cols:40},load('maro.cfg',{}));
+let tabs=load('maro.tabs',{});
+let cur=null, cat=0, pending=null;
+function blank(){return{id:Date.now().toString(36),table:'',guests:2,server:'',type:'Dine in',lines:[],opened:Date.now()}}
+cur=Object.values(tabs)[0]||blank();
+
+function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms)}
+function ask(title,p){return new Promise(r=>{$('askT').textContent=title;$('askP').textContent=p;$('mAsk').classList.add('on');
+ $('askYes').onclick=()=>{$('mAsk').classList.remove('on');r(true)};$('askNo').onclick=()=>{$('mAsk').classList.remove('on');r(false)}})}
+function persist(){if(cur.lines.length||cur.table)tabs[cur.id]=cur;save('maro.tabs',tabs)}
+
+function renderCats(){$('cats').innerHTML=MENU.map((m,i)=>`<button class="${i===cat?'on':''}" data-i="${i}">${esc(m.c)}</button>`).join('')}
+function renderGrid(){$('grid').innerHTML=MENU[cat].items.map((it,i)=>`<button class="item" data-i="${i}">${esc(it[0])}<span>${money(it[1])}</span></button>`).join('')}
+function lineTotal(l){return(l.price+l.addons.reduce((a,x)=>a+x[1],0))*l.qty}
+function totals(){const sub=cur.lines.reduce((a,l)=>a+lineTotal(l),0);const svc=cur.guests>=6?sub*cfg.svc/100:0;const tax=sub*cfg.tax/100;return{sub,svc,tax,grand:sub+svc+tax}}
+function renderTicket(){
+ $('tbl').value=cur.table;$('gst').value=cur.guests;$('srv').value=cur.server;$('ord').value=cur.type;
+ $('lines').innerHTML=cur.lines.length?cur.lines.map((l,i)=>{
+  const mods=[l.temp,...l.addons.map(a=>'+ '+a[0])].filter(Boolean).map(esc).join(', ');
+  return `<li class="${l.sent?'sent':''}"><div class="q"><button data-a="-" data-i="${i}">−</button><b>${l.qty}</b><button data-a="+" data-i="${i}">+</button></div>
+  <div><div class="n">${esc(l.name)}${l.sent?' ✓':''}</div>${mods?`<div class="m">${mods}</div>`:''}${l.note?`<div class="m ${l.allergy?'red':''}">${l.allergy?'ALLERGY: ':''}${esc(l.note)}</div>`:''}</div>
+  <div class="p">${money(lineTotal(l))}</div></li>`}).join(''):'<li class="empty">Tap menu items to start an order</li>';
+ const t=totals();
+ $('tot').innerHTML=`<div><span>Subtotal</span><span>${money(t.sub)}</span></div>${t.svc?`<div><span>Service ${cfg.svc}% (6+ guests)</span><span>${money(t.svc)}</span></div>`:''}<div><span>Tax ${cfg.tax}%</span><span>${money(t.tax)}</span></div><div class="g"><span>Total</span><span>${money(t.grand)}</span></div>`;
+ const unsent=cur.lines.filter(l=>!l.sent).length;$('send').textContent=unsent?`Send to kitchen (${unsent})`:'Send to kitchen';
+}
+
+function openItem(it){
+ const o=it[2]||{};pending={name:it[0],price:it[1],temp:'',addons:[],o};
+ let h='';
+ if(o.temp)h+=`<label>Temperature</label><div class="opts" id="optT">${TEMP.map(t=>`<button data-t="${t}">${t}</button>`).join('')}</div>`;
+ if(o.addons)h+=`<label>Make it surf & turf</label><div class="opts" id="optA">${ADDONS.map((a,i)=>`<button data-a="${i}">${a[0]} +$${a[1]}</button>`).join('')}</div>`;
+ if(o.truffle)h+=`<div class="opts" id="optA"><button data-tr="1">Truffle oil +$2</button></div>`;
+ $('miName').textContent=`${it[0]} · ${money(it[1])}`;$('miBody').innerHTML=h;$('miNote').value='';$('miAllergy').checked=false;
+ $('mItem').classList.add('on');
+}
+$('miBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t){pending.temp=b.dataset.t;[...$('optT').children].forEach(x=>x.classList.toggle('on',x===b))}
+ if(b.dataset.a){const a=ADDONS[b.dataset.a];const i=pending.addons.findIndex(x=>x[0]===a[0]);i<0?pending.addons.push(a):pending.addons.splice(i,1);b.classList.toggle('on')}
+ if(b.dataset.tr){const i=pending.addons.findIndex(x=>x[0]==='Truffle oil');i<0?pending.addons.push(['Truffle oil',2]):pending.addons.splice(i,1);b.classList.toggle('on')}});
+$('miCancel').onclick=()=>$('mItem').classList.remove('on');
+$('miAdd').onclick=()=>{
+ if(pending.o.temp&&!pending.temp){toast('Pick a temperature');return}
+ cur.lines.push({name:pending.name,price:pending.price,temp:pending.temp,addons:pending.addons,note:$('miNote').value.trim(),allergy:$('miAllergy').checked,qty:1,sent:false});
+ $('mItem').classList.remove('on');persist();renderTicket()};
+
+$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=+b.dataset.i;renderCats();renderGrid()};
+$('grid').onclick=e=>{const b=e.target.closest('.item');if(b)openItem(MENU[cat].items[b.dataset.i])};
+$('lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;const l=cur.lines[b.dataset.i];
+ if(b.dataset.a==='+'){l.qty++;l.sent=false}else{l.qty--;if(l.qty<1)cur.lines.splice(b.dataset.i,1)}persist();renderTicket()};
+[['tbl','table'],['srv','server'],['ord','type']].forEach(([id,k])=>$(id).addEventListener('input',()=>{cur[k]=$(id).value;persist();renderTicket()}));
+$('gst').addEventListener('input',()=>{cur.guests=Math.max(1,+$('gst').value||1);persist();renderTicket()});
+
+/* ---------- Star WebPRNT printing ---------- */
+const W=()=>cfg.cols;
+const pad=(l,r,w=W())=>{l=String(l);r=String(r);const s=Math.max(1,w-l.length-r.length);return l+' '.repeat(s)+r};
+const wrap=(s,w=W())=>{const out=[];let line='';String(s).split(' ').forEach(word=>{if((line+' '+word).trim().length>w){out.push(line);line=word}else line=(line+' '+word).trim()});if(line)out.push(line);return out};
+const now=()=>{const d=new Date();return d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})};
+function build(rows){let x='<initialization/>';rows.forEach(r=>{
+ x+=`<text${r.big?' width="2" height="2"':''}${r.b?' emphasis="true"':''} color="${r.red?'color2':'color1'}">${esc(r.t)}&#10;</text>`});
+ return x+'<cutpaper feed="true" type="partial"/>'}
+/* Star Line Mode bytes for the native Android app (raw TCP port 9100) */
+function starBytes(rows){
+ const b=[0x1b,0x40];
+ const ascii=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\x20-\x7e]/g,'');
+ rows.forEach(r=>{
+  if(r.red)b.push(0x1b,0x34);
+  if(r.b)b.push(0x1b,0x45);
+  if(r.big)b.push(0x1b,0x69,1,1);
+  for(const ch of ascii(r.t))b.push(ch.charCodeAt(0));
+  b.push(0x0a);
+  if(r.big)b.push(0x1b,0x69,0,0);
+  if(r.b)b.push(0x1b,0x46);
+  if(r.red)b.push(0x1b,0x35);
+ });
+ b.push(0x0a,0x0a,0x0a,0x1b,0x64,0x03);
+ let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s);
+}
+async function printRows(rows){
+ if(window.AndroidPrinter){
+  const r=window.AndroidPrinter.print(cfg.ip,9100,starBytes(rows));
+  if(r==='ok'){setStatus(true);return true}
+  setStatus(false,r);throw new Error(r);
+ }
+ const req='<root>'+build(rows)+'</root>';
+ const body='<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><StarWebPrint xmlns="http://www.star-m.jp" xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><Request>'+esc(req)+'</Request></StarWebPrint></s:Body></s:Envelope>';
+ let to;
+ try{
+  const timeout=new Promise((_,rej)=>{to=setTimeout(()=>{const e=new Error('No answer from printer');e.name='AbortError';rej(e)},12000)});
+  const url=`http://${cfg.ip}/StarWebPRNT/SendMessage`;
+  let res;
+  try{res=await Promise.race([fetch(url,{method:'POST',headers:{'Content-Type':'text/xml; charset=UTF-8'},body,targetAddressSpace:'local'}),timeout])}
+  catch(e){
+   if(e.name==='AbortError')throw e;
+   /* CORS preflight refused: send as a simple request instead (printer still prints, reply can't be read) */
+   await Promise.race([fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body,targetAddressSpace:'local'}),timeout]);
+   setStatus(true);$('status').textContent=`Printer: sent (unconfirmed) · ${cfg.ip}`;return true;
+  }
+  const txt=await res.text();
+  if(!/<success>\s*true\s*<\/success>/i.test(txt)){
+   const off=/coverOpen>\s*true|paperEmpty>\s*true|offline>\s*true/i.test(txt);
+   throw new Error(off?'Printer is offline, out of paper or the cover is open':'Printer refused the job');}
+  setStatus(true);return true;
+ }catch(e){setStatus(false,e.name==='AbortError'?'No answer from printer':e.message);throw e}finally{clearTimeout(to)}
+}
+function setStatus(ok,msg){const s=$('status');s.className=ok?'ok':'bad';s.textContent=ok?`Printer OK · ${cfg.ip}`:`Printer: ${msg||'not reachable'}`}
+const fail=e=>toast('Print failed: '+(e.message||'cannot reach printer')+'. Check Wi-Fi and printer power.',5000);
+
+$('send').onclick=async()=>{
+ const items=cur.lines.filter(l=>!l.sent);
+ if(!items.length){toast('Nothing new to send');return}
+ if(!cur.table&&cur.type==='Dine in'){toast('Enter a table number first');$('tbl').focus();return}
+ const rows=[{t:cur.type==='To go'?'** TO GO **':'TABLE '+cur.table,big:1,b:1},{t:pad(`Guests: ${cur.guests}`,cur.server?`Server: ${cur.server}`:'')},{t:now()},{t:'-'.repeat(W())}];
+ items.forEach(l=>{rows.push({t:`${l.qty} x ${l.name}`,big:1,b:1});
+  if(l.temp)rows.push({t:'   '+l.temp.toUpperCase(),b:1});
+  l.addons.forEach(a=>rows.push({t:'   + '+a[0]}));
+  if(l.note)wrap((l.allergy?'!! ALLERGY: ':'   * ')+l.note).forEach(t=>rows.push({t,red:l.allergy||0,b:l.allergy||0}));
+  rows.push({t:''})});
+ if(cur.lines.some(l=>l.sent))rows.push({t:'(Add-on to earlier order)',red:1});
+ try{await printRows(rows);items.forEach(l=>l.sent=true);persist();renderTicket();toast('Sent to kitchen ✓')}catch(e){fail(e)}
+};
+$('billBtn').onclick=async()=>{
+ if(!cur.lines.length){toast('Order is empty');return}
+ const t=totals();const rows=[{t:'MARO WOOD GRILL',big:1,b:1},{t:'1915 S Coast Hwy, Laguna Beach'},{t:'949.793.4044'},{t:'-'.repeat(W())},
+  {t:pad(cur.type==='To go'?'To go':'Table '+cur.table,`Guests ${cur.guests}`)},{t:now()},{t:'-'.repeat(W())}];
+ cur.lines.forEach(l=>{rows.push({t:pad(`${l.qty} ${l.name}`.slice(0,W()-10),money(l.price*l.qty).slice(1))});l.addons.forEach(a=>rows.push({t:pad('  + '+a[0],(a[1]*l.qty).toFixed(2))}))});
+ rows.push({t:'-'.repeat(W())},{t:pad('Subtotal',t.sub.toFixed(2))});
+ if(t.svc)rows.push({t:pad(`Service charge ${cfg.svc}%`,t.svc.toFixed(2))});
+ rows.push({t:pad(`Tax ${cfg.tax}%`,t.tax.toFixed(2))},{t:pad('TOTAL',money(t.grand)),b:1,red:1},{t:''},{t:pad('Tip','______')},{t:''},{t:pad('Total','______')},{t:''},{t:'Thank you!',b:1});
+ try{await printRows(rows);toast('Bill printed ✓')}catch(e){fail(e)}
+};
+$('close').onclick=async()=>{
+ if(cur.lines.some(l=>!l.sent)&&!await ask('Unsent items','Some items were never sent to the kitchen. Close the table anyway?'))return;
+ if(!await ask('Close table '+(cur.table||''),'This removes the order from open tables.'))return;
+ delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Table closed')};
+
+/* ---------- open tables ---------- */
+function renderTabs(){const list=Object.values(tabs);
+ $('tabList').innerHTML=list.length?list.map(t=>`<button class="pill" style="width:100%;margin:4px 0;text-align:left" data-id="${esc(t.id)}">${t.type==='To go'?'To go':'Table '+esc(t.table||'?')} · ${t.lines.length} items · ${money(t.lines.reduce((a,l)=>a+lineTotal(l),0))}</button>`).join(''):'<p><small>No open tables.</small></p>'}
+$('openTabs').onclick=()=>{persist();renderTabs();$('mTabs').classList.add('on')};
+$('tabList').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=tabs[b.dataset.id];$('mTabs').classList.remove('on');renderTicket()};
+$('newTab').onclick=()=>{persist();cur=blank();$('mTabs').classList.remove('on');renderTicket();$('tbl').focus()};
+$('tabsClose').onclick=()=>$('mTabs').classList.remove('on');
+
+/* ---------- settings ---------- */
+$('openSet').onclick=()=>{$('ip').value=cfg.ip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
+$('setCancel').onclick=()=>$('mSet').classList.remove('on');
+$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40))};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
+$('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
+ try{await printRows([{t:'MARO POS',big:1,b:1},{t:'Test print OK'},{t:'Red line test',red:1},{t:'1234567890'.repeat(5).slice(0,W())},{t:now()}]);toast('Test print sent ✓')}catch(e){fail(e)}};
+
+renderCats();renderGrid();renderTicket();
+}
+</script>
+</body>
+</html>
