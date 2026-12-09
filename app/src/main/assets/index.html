@@ -622,7 +622,7 @@ $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
 $('testR').onclick=async()=>{cfg.rip=$('rip').value.trim()||cfg.rip;
  try{await printRows([{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:'Receipt printer test OK',c:1},{t:'1234567890'.repeat(5).slice(0,cfg.rcols||48)},{t:now(),c:1}],'receipt');toast('Receipt test sent ✓')}catch(e){fail(e)}};
 /* ---------- PIN lock + floor plan ---------- */
-const PIN='33333',ADMIN_PIN='1111';let entry='';
+const PIN='3333',ADMIN_PIN='1111';let entry='';
 const view=v=>{document.body.dataset.v=v};
 function drawDots(){$('dots').innerHTML=Array.from({length:Math.max(4,entry.length)},(_,i)=>`<i class="${i<entry.length?'f':''}"></i>`).join('')}
 $('pad').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>`<button data-k="${k}"${k==='OK'?' class="okk"':''}>${k}</button>`).join('');
@@ -789,7 +789,7 @@ $('emCancel').onclick=()=>$('mEmp').classList.remove('on');
 $('emSave').onclick=()=>{const es=load('maro.emps',[]);const name=$('emName').value.trim(),pin=$('emPin').value.trim();
  if(!name){toast('Enter a name');return}
  if(!/^\d{4,8}$/.test(pin)){toast('PIN must be 4–8 digits');return}
- if(pin===PIN||pin===ADMIN_PIN||es.some(x=>x.pin===pin&&(!emEdit||x.id!==emEdit.id))){toast('That PIN is already in use');return}
+ if(pin.startsWith(PIN)||pin===ADMIN_PIN||es.some(x=>x.pin===pin&&(!emEdit||x.id!==emEdit.id))){toast('That PIN is already in use');return}
  const data={name,pin,phone:$('emPhone').value.trim(),role:$('emRole').value.trim(),rate:parseFloat($('emRate').value)||0,email:$('emEmail').value.trim(),active:true};
  if(emEdit){Object.assign(es.find(x=>x.id===emEdit.id),data)}else es.push(Object.assign({id:Date.now().toString(36)},data));
  save('maro.emps',es);$('mEmp').classList.remove('on');drawEmps();toast('Saved')};
