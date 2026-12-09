@@ -35,6 +35,7 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .wmain button{background:var(--ember);color:#fff;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:20px}
 .wmain button span{font-size:28px;font-weight:800}
 .wtogo button{background:none;color:var(--mute);text-decoration:underline;font-size:14px;padding:0 4px;min-height:44px}
+.dos{width:100%;margin-top:12px;background:#43a843;color:#fff;font-weight:800;font-size:17px;min-height:52px}.dos.on{background:#1f5f22;outline:3px solid #9ad19c}
 .acts5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0 10px}
 .acts5 button{background:var(--card);font-weight:800;font-size:15px}.acts5 button.on{background:#f3efe8;color:#1a1816}.acts5 button.alg.on{background:var(--ember);color:#fff}
 .ing{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
@@ -237,6 +238,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <p id="miLock" style="margin:0 0 6px;color:#ffb4a3" hidden></p>
   <div id="miMods2">
   <div id="miBody"></div>
+  <button id="miDos" class="dos" hidden>DOS · Dressing on side</button>
   <div class="acts5" id="miAct"><button data-x="NO">No</button><button data-x="ADD">Add</button><button data-x="SUB">Sub</button><button data-x="EXTRA">Extra</button><button data-x="ALLERGY" class="alg">Allergy</button></div>
   <div class="ing" id="miIng"></div>
   <label class="lbl">Common allergens</label>
@@ -472,7 +474,7 @@ function renderTicket(){
 
 let act='';
 function setAct(x){act=x;[...$('miAct').children].forEach(b=>b.classList.toggle('on',b.dataset.x===x))}
-function drawMods(){$('miMods').innerHTML=pending.mods.map((m,i)=>`<button class="${m.a==='ALLERGY'?'r':''}" data-m="${i}">${esc(m.a==='ALLERGY'?'Allergy: '+m.t:m.a?m.a.charAt(0)+m.a.slice(1).toLowerCase()+' '+m.t:m.t)} ✕</button>`).join('')}
+function drawMods(){if($('miDos'))$('miDos').classList.toggle('on',pending.mods.some(m=>m.t==='DOS'));$('miMods').innerHTML=pending.mods.map((m,i)=>`<button class="${m.a==='ALLERGY'?'r':''}" data-m="${i}">${esc(m.a==='ALLERGY'?'Allergy: '+m.t:m.a?m.a.charAt(0)+m.a.slice(1).toLowerCase()+' '+m.t:m.t)} ✕</button>`).join('')}
 function openItem(it,editIdx){
  const o=it[2]||{};const l=editIdx!=null?cur.lines[editIdx]:null;
  pending={name:it[0],base:it[0],price:it[1],temp:l?l.temp:'',addons:l?l.addons.slice():[],mods:l?(l.mods||[]).slice():[],o,edit:editIdx,size:l?'x':''};
@@ -486,6 +488,8 @@ function openItem(it,editIdx){
  const ing=ING[it[0]]||[];
  $('miIng').innerHTML=ing.length?ing.map(x=>`<button data-g="${esc(x)}">${esc(x)}</button>`).join(''):'';
  $('miAlg').innerHTML=ALLERGENS.map(x=>`<button data-g="${esc(x)}" data-al="1">${esc(x)}</button>`).join('');
+ const isSalad=/salad/i.test(it[0])||it[0]==='Hanger Steak'||MENU.some(m=>m.c==='Salads'&&(m.items||[]).some(x=>x[0]===it[0]));
+ $('miDos').hidden=!isSalad;
  $('miOther').value='';setAct('');drawMods();
  const locked=l&&(l.sent||l.bar);$('miMods2').style.display=locked?'none':'';$('miLock').hidden=!locked;
  $('miLock').textContent=l&&l.bar?'Drink — no modifiers.':'Already sent to the kitchen — changes can’t be added. You can still move it.';
@@ -493,6 +497,7 @@ function openItem(it,editIdx){
  $('miAdd').textContent=l?(locked?'Done':'Save'):'Add to order';$('miRemove').style.display=l&&!l.sent?'':'none';
  $('mItem').classList.add('on');
 }
+$('miDos').onclick=()=>{const i=pending.mods.findIndex(m=>m.t==='DOS');i<0?pending.mods.push({a:'',t:'DOS'}):pending.mods.splice(i,1);drawMods()};
 $('miAct').onclick=e=>{const b=e.target.closest('button');if(b)setAct(b.dataset.x)};
 function addMod(t,forceAllergy,free){if(!t)return;if(!forceAllergy&&!free&&!act){toast('Tap No, Add, Sub, Extra or Allergy first');return}const a=forceAllergy?'ALLERGY':act;if(pending.mods.some(m=>m.a===a&&m.t===t))return;pending.mods.push({a,t});drawMods()}
 $('miIng').onclick=e=>{const b=e.target.closest('button');if(b)addMod(b.dataset.g)};
