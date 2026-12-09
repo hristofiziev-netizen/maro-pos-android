@@ -311,7 +311,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
     <div class="pchips" id="pSplit"><button data-sp="full">Full balance</button><button data-sp="2">÷ 2</button><button data-sp="3">÷ 3</button><button data-sp="4">÷ 4</button><button data-sp="5">÷ 5</button><button data-sp="cov" id="spCov">÷ covers</button><button data-sp="n">÷ other…</button><button data-sp="items">By item</button></div></div>
    <div id="pItems" class="pitems" hidden></div>
   </div>
-  <div class="psec"><div class="plab">Tip (card)</div><div class="prow"><input id="pTip" type="number" inputmode="decimal" step="0.01" placeholder="0.00" style="max-width:140px">
+  <div class="psec"><button class="cbreak" id="pTipTgl" style="padding:0">+ Add tip before payment (optional)</button><div class="prow" id="pTipRow" hidden style="margin-top:8px"><input id="pTip" type="number" inputmode="decimal" step="0.01" placeholder="0.00" style="max-width:140px">
     <div class="pchips" id="pTipP"><button data-tp="15">15%</button><button data-tp="18">18%</button><button data-tp="20">20%</button><button data-tp="22">22%</button><button data-tp="0">No tip</button></div></div></div>
   <div class="psec"><div class="plab">Pay with</div>
    <div class="ptend"><button data-pt="Card" class="t1">Card</button><button data-pt="Cash" class="t2">Cash</button><button data-pt="Gift certificate" class="t3">Gift certificate</button></div>
@@ -769,7 +769,7 @@ $('lockBtn').onclick=()=>{entry='';drawDots();view('lock')};
 /* ---------- payments ---------- */
 const HOUSE=['Uber Eats','DoorDash','Grubhub'];let payAmt=0,splitN=0;
 function openPay(){if(!cur.lines.length){toast('Order is empty');return}if(selMode){selMode=false;selSet.clear()}
- cur.payments=cur.payments||[];drawPay();$('pAmt').value=totals().due.toFixed(2);$('pTip').value='';$('pItems').hidden=true;setSplitOn('full');$('mPay').classList.add('on')}
+ cur.payments=cur.payments||[];drawPay();$('pAmt').value=totals().due.toFixed(2);$('pTip').value='';$('pTipRow').hidden=true;$('pItems').hidden=true;setSplitOn('full');$('mPay').classList.add('on')}
 function drawPay(){const t=totals();
  $('pTitle').textContent=(cur.type==='To go'?'To go':'Table '+cur.table)+' · '+money(t.grand);
  $('pSum').innerHTML=`Subtotal ${money(t.sub)}${t.disc?` · Discount -${money(t.disc)}`:''}${t.svc?` · Service ${money(t.svc)}`:''} · Tax ${cur.taxExempt?'removed':money(t.tax)}`;
@@ -777,7 +777,8 @@ function drawPay(){const t=totals();
  $('pList').innerHTML=cur.payments.map(p=>`<div><span>✓ ${esc(p.type)}${p.ref?' · '+esc(p.ref):''}${p.tip?' + tip '+money(p.tip):''}</span><span>${money(p.amount)}</span></div>`).join('');
  [...$('pDisc').children].forEach(b=>b.classList.toggle('on',!!cur.disc&&((cur.disc.kind==='%'&&String(cur.disc.val)===b.dataset.d)||(b.dataset.d==='cp'&&cur.disc.kind==='%'&&!['10','15','20','50','100'].includes(String(cur.disc.val)))||(b.dataset.d==='ca'&&cur.disc.kind==='$'))))}
 function setSplitOn(k){[...$('pSplit').children].forEach(b=>b.classList.toggle('on',b.dataset.sp===k))}
-$('payBtn').onclick=openPay;$('pClose').onclick=()=>{$('mPay').classList.remove('on');renderTicket()};
+$('payBtn').onclick=openPay;
+$('pTipTgl').onclick=()=>{$('pTipRow').hidden=!$('pTipRow').hidden};$('pClose').onclick=()=>{$('mPay').classList.remove('on');renderTicket()};
 $('pSplit').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const t=totals(),k=b.dataset.sp;$('pItems').hidden=true;
  let n=0;if(k==='full'){$('pAmt').value=t.due.toFixed(2);setSplitOn(k);return}
  if(k==='items'){setSplitOn(k);drawItemPick();return}
@@ -805,12 +806,38 @@ document.querySelectorAll('.ptend').forEach(g=>g.onclick=async e=>{const b=e.tar
  const tip=type==='Card'?r2(+$('pTip').value||0):0;
  if(type==='Card')tenderCard(amt,tip);else if(type==='Cash')tenderCash(amt);else if(type==='Gift certificate')tenderGift(amt);else tenderOther(amt)});
 function closeTender(){$('mTender').classList.remove('on');$('tBox').classList.remove('blackpay')}
+const NFC=`<div class="nfc"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17"/></svg></div>`;
 function tenderCard(amt,tip){$('tBox').classList.add('blackpay');
- $('tBox').innerHTML=`<h2>Card payment</h2><div class="amt">${money(amt+tip)}</div>${tip?`<div style="color:var(--mute)">${money(amt)} + tip ${money(tip)}</div>`:''}
- <div class="nfc"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17"/></svg></div>
- <p>Tap, insert or swipe the card on the card reader.</p><p style="color:var(--mute);font-size:13px">Until the reader is connected to this app, run it on your Square reader, then tap Approved.</p>
- <div class="row" style="justify-content:center"><button id="tNo">Cancel</button><button class="pri" id="tOk" style="background:#3f9b63">Approved</button></div>`;
- $('mTender').classList.add('on');$('tNo').onclick=closeTender;$('tOk').onclick=()=>{closeTender();addPayment({type:'Card',amount:amt,tip})}}
+ $('tBox').innerHTML=`<h2>Card payment</h2><div class="amt">${money(amt+tip)}</div>${tip?`<div style="color:var(--mute)">${money(amt)} + tip ${money(tip)}</div>`:''}${NFC}
+ <p>Ask the guest to tap, insert or swipe their card.</p><p style="color:var(--mute);font-size:13px">Until the card reader is connected to this app, run the card on your Square reader, then tap Approved.</p>
+ <div class="row" style="justify-content:center"><button id="tNo">Cancel</button><button class="pri" id="tOk" style="background:#3f9b63">Approved</button></div>
+ <button class="cbreak" id="tMan" style="margin-top:6px">Manual entry</button>`;
+ $('mTender').classList.add('on');$('tNo').onclick=closeTender;$('tOk').onclick=()=>afterCard(amt,tip,'');$('tMan').onclick=()=>manualCard(amt,tip)}
+function manualCard(amt,tip){
+ $('tBox').innerHTML=`<h2>Manual card entry</h2><div class="amt">${money(amt+tip)}</div>
+ <p>For security, the card number is never typed into this app. Key it into the card reader app instead (Square: <b>Charge → Manual card entry</b>): card number, expiry, CVC and billing ZIP (recommended).</p>
+ <p style="color:var(--mute);font-size:13px">Once Square is connected, this button will open Square’s secure manual-entry screen with the amount filled in.</p>
+ <div class="row" style="justify-content:center"><button id="tBack">Back</button><button class="pri" id="tOk" style="background:#3f9b63">Approved</button></div>`;
+ $('tBack').onclick=()=>tenderCard(amt,tip);$('tOk').onclick=()=>afterCard(amt,tip,'manual')}
+function afterCard(amt,tip,how){if(tip){closeTender();askReceipt(r=>{addPayment({type:'Card',amount:amt,tip,entry:how,receipt:r})});return}
+ $('tBox').classList.remove('blackpay');
+ $('tBox').innerHTML=`<h2>Approved ✓</h2><p>Would you like to add a gratuity?</p>
+ <div class="tq" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[20,22,25].map(p=>`<button data-g="${p}" style="min-height:84px;font-size:22px">${p}%<br><small style="font-size:14px;font-weight:600">${money(r2(amt*p/100))}</small></button>`).join('')}</div>
+ <div class="row" style="justify-content:space-between"><button class="cbreak" id="tCust">Custom amount</button><button class="cbreak" id="tNone">No tip</button></div>`;
+ const done=g=>{closeTender();askReceipt(r=>addPayment({type:'Card',amount:amt,tip:g,entry:how,receipt:r}))};
+ $('tBox').querySelector('.tq').onclick=e=>{const b=e.target.closest('button');if(b)done(r2(amt*(+b.dataset.g)/100))};
+ $('tNone').onclick=()=>done(0);
+ $('tCust').onclick=async()=>{const v=parseFloat(await askNum('Custom gratuity','Tip amount in dollars'));if(v>=0)done(r2(v))}}
+function askReceipt(cb){$('tBox').classList.remove('blackpay');
+ $('tBox').innerHTML=`<h2>Receipt</h2><p>How would you like your receipt?</p>
+ <div class="tq" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button data-r="print">Print</button><button data-r="email">Email</button><button data-r="text">Text</button></div>
+ <div id="rcWrap" hidden><input id="rcTo"><p style="color:var(--mute);font-size:13px">Email and text receipts are coming soon — the address is saved with the payment for now.</p><button class="pri" id="rcOk" style="width:100%">Save</button></div>
+ <button class="cbreak" id="rcNo" style="margin-top:8px">No receipt</button>`;$('mTender').classList.add('on');
+ $('tBox').querySelector('.tq').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.r;
+  if(k==='print'){closeTender();cb({how:'print'});return}
+  $('rcWrap').hidden=false;$('rcTo').type=k==='email'?'email':'tel';$('rcTo').placeholder=k==='email'?'Guest email':'Guest mobile number';$('rcTo').focus();
+  $('rcOk').onclick=()=>{const to=$('rcTo').value.trim();if(!to){toast('Enter '+(k==='email'?'an email':'a phone number'));return}closeTender();cb({how:k,to});toast('Saved — '+k+' receipts coming soon',2500)}};
+ $('rcNo').onclick=()=>{closeTender();cb({how:'none'})}}
 function tenderCash(amt){$('tBox').innerHTML=`<h2>Cash</h2><div style="color:var(--mute)">Amount due</div><div class="amt">${money(amt)}</div>
  <div class="tq">${[['Exact',amt],['$20',20],['$50',50],['$100',100]].map(([k,v])=>`<button data-v="${v}">${k}</button>`).join('')}</div>
  <input id="tGiven" type="number" inputmode="decimal" step="0.01" placeholder="Cash received"><div class="change" id="tChg"></div>
@@ -825,13 +852,13 @@ function tenderGift(amt){$('tBox').innerHTML=`<h2>Gift certificate</h2><div clas
 function tenderOther(amt){$('tBox').innerHTML=`<h2>Other payment app</h2><div class="amt">${money(amt)}</div><input id="tRef" placeholder="App name (e.g. Venmo, Zelle)">
  <div class="row" style="justify-content:center"><button id="tNo">Cancel</button><button class="pri" id="tOk">Record payment</button></div>`;
  $('mTender').classList.add('on');$('tNo').onclick=closeTender;$('tOk').onclick=()=>{const ref=$('tRef').value.trim()||'Other';closeTender();addPayment({type:'Other',ref,amount:amt})}}
-function addPayment(p){p.ts=Date.now();cur.payments.push(p);
+function addPayment(p){p.ts=Date.now();cur.payments.push(p);if(p.receipt&&p.receipt.how==='print')printBill(true);
  if(!$('pItems').hidden)[...$('pItems').querySelectorAll('input:checked')].forEach(x=>cur.lines[+x.dataset.pi].paidBy=cur.payments.length);
  persist();const t=totals();toast(p.type+' '+money(p.amount)+(p.change?' · change '+money(p.change):'')+' ✓',3000);
  if(t.due<=0.009){finishCheck();return}
  drawPay();$('pItems').hidden=true;setSplitOn(splitN?'':'full');$('pAmt').value=r2(splitN?Math.min(t.due,Math.ceil(t.grand/splitN*100)/100):t.due).toFixed(2);$('pTip').value=''}
 async function finishCheck(){const t=totals();$('mPay').classList.remove('on');
- const want=await ask('Check paid in full','Print a receipt?');if(want)await printBill(true);
+ const last=cur.payments[cur.payments.length-1];if(!last||!last.receipt){await new Promise(res=>askReceipt(r=>{last.receipt=r;if(r.how==='print')printBill(true);res()}))}
  const sales=load('maro.sales',[]);
  sales.push({id:cur.id,opened:cur.opened,closed:Date.now(),table:cur.table,type:cur.type,guests:cur.guests,server:cur.server,
   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,qty:l.qty,total:lineTotal(l)})),sub:t.sub,disc:t.disc,discLabel:cur.disc?cur.disc.label:'',svc:t.svc,tax:t.tax,grand:t.grand,
