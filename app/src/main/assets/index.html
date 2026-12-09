@@ -212,10 +212,14 @@ function starBytes(rows){
  rows.forEach(r=>{
   if(r.red)b.push(0x1b,0x34);
   if(r.b)b.push(0x1b,0x45);
+  if(r.c)b.push(0x1b,0x1d,0x61,1);
   if(r.big)b.push(0x1b,0x57,1,0x1b,0x68,1);
+  if(r.tall)b.push(0x1b,0x68,1);
   for(const ch of ascii(r.t))b.push(ch.charCodeAt(0));
   b.push(0x0a);
   if(r.big)b.push(0x1b,0x57,0,0x1b,0x68,0);
+  if(r.tall)b.push(0x1b,0x68,0);
+  if(r.c)b.push(0x1b,0x1d,0x61,0);
   if(r.b)b.push(0x1b,0x46);
   if(r.red)b.push(0x1b,0x35);
  });
@@ -256,11 +260,11 @@ $('send').onclick=async()=>{
  const items=cur.lines.filter(l=>!l.sent);
  if(!items.length){toast('Nothing new to send');return}
  if(!cur.table&&cur.type==='Dine in'){toast('Enter a table number first');$('tbl').focus();return}
- const rows=[{t:cur.type==='To go'?'** TO GO **':'TABLE '+cur.table,big:1,b:1},{t:pad(`Guests: ${cur.guests}`,cur.server?`Server: ${cur.server}`:'')},{t:now()},{t:'-'.repeat(W())}];
+ const rows=[{t:pad(now(),`Guests: ${cur.guests}`)},...(cur.server?[{t:`Server: ${cur.server}`}]:[]),{t:''},{t:cur.type==='To go'?'** TO GO **':'TABLE '+cur.table,big:1,b:1,c:1},{t:'-'.repeat(W())}];
  items.forEach(l=>{rows.push({t:`${l.qty} x ${l.name}`,big:1,b:1});
-  if(l.temp)rows.push({t:'   '+l.temp.toUpperCase(),b:1});
-  l.addons.forEach(a=>rows.push({t:'   + '+a[0]}));
-  if(l.note)wrap((l.allergy?'!! ALLERGY: ':'   * ')+l.note).forEach(t=>rows.push({t,red:l.allergy||0,b:l.allergy||0}));
+  if(l.temp)rows.push({t:'   '+l.temp.toUpperCase(),b:1,tall:1});
+  l.addons.forEach(a=>rows.push({t:'   + '+a[0],b:1,tall:1}));
+  if(l.note)wrap((l.allergy?'!! ALLERGY: ':'   * ')+l.note).forEach(t=>rows.push({t,red:l.allergy||0,b:1,tall:1}));
   rows.push({t:''})});
  if(cur.lines.some(l=>l.sent))rows.push({t:'(Add-on to earlier order)',red:1});
  try{await printRows(rows);items.forEach(l=>l.sent=true);persist();renderTicket();toast('Sent to kitchen ✓')}catch(e){fail(e)}
