@@ -7,7 +7,7 @@ android {
         applicationId 'com.maro.pos'
         minSdk 24
         targetSdk 34
-        versionCode 22
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '22') as Integer)
         versionName '3.6'
     }
     signingConfigs {

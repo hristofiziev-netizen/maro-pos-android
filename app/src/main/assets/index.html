@@ -265,6 +265,10 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="row"><button id="newTab">New table</button><button class="pri" id="tabsClose">Done</button></div>
 </div></div>
 
+<div class="modal" id="mUpd"><div class="box">
+  <h2>New version available</h2><p id="updP">A new version of Maro POS is ready. Your sales and settings stay on this tablet.</p>
+  <div class="row"><button id="updLater">Later</button><button class="pri" id="updGo">Update now</button></div>
+</div></div>
 <div class="modal" id="mAsk"><div class="box">
   <h2 id="askT"></h2><p id="askP"></p>
   <div class="row"><button id="askNo">Cancel</button><button class="pri" id="askYes">Yes</button></div>
@@ -1033,7 +1037,30 @@ $('tPrint').onclick=async()=>{if(!tsRange)tsRun();const R=cfg.rcols||48,P=(a,b)=
  try{await printRows(rows,'receipt');toast('Timesheets printed ✓')}catch(e){fail(e)}};
 
 renderCats();renderGrid();renderTicket();drawDots();view('lock');
+// ---- in-app update check ----
+const REL_API='https://api.github.com/repos/hristofiziev-netizen/maro-pos-android/releases/latest';
+let updLast=0,updBusy=false,updSkip=0;
+async function checkUpdate(force){
+ if(!window.AndroidUpdater||updBusy)return;
+ if(!force&&Date.now()-updLast<30*60*1000)return;updLast=Date.now();
+ try{const r=await fetch(REL_API,{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  const n=+(String(j.tag_name||'').match(/\d+/)||[0])[0];const mine=+AndroidUpdater.version();
+  if(n>mine&&n!==updSkip&&!['order'].includes(document.body.dataset.v)){$('mUpd').dataset.n=n;$('updP').textContent='A new version of Maro POS is ready. Your sales and settings stay on this tablet.';$('updGo').disabled=false;$('mUpd').classList.add('on')}}
+ catch(e){}
 }
+function updStatus(s){
+ if(s==='downloading'){$('updP').textContent='Downloading the update…';$('updGo').disabled=true}
+ else if(s==='permission'){$('updP').textContent='Allow “Install unknown apps” for Maro POS, then come back. The install will start by itself.'}
+ else if(s==='installing'){$('mUpd').classList.remove('on');updBusy=false}
+ else if(s.startsWith('error')){$('updP').textContent='Update failed ('+s.slice(6)+'). Try again later.';$('updGo').disabled=false;updBusy=false}
+}
+$('updGo').onclick=()=>{updBusy=true;AndroidUpdater.install(APP_URL)};
+$('updLater').onclick=()=>{updSkip=+$('mUpd').dataset.n;$('mUpd').classList.remove('on')};
+setTimeout(()=>checkUpdate(true),1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate(false)});
+window.updStatus=updStatus;
+}
+
 </script>
 </body>
 </html>
