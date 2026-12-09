@@ -212,10 +212,10 @@ function starBytes(rows){
  rows.forEach(r=>{
   if(r.red)b.push(0x1b,0x34);
   if(r.b)b.push(0x1b,0x45);
-  if(r.big)b.push(0x1b,0x69,1,1);
+  if(r.big)b.push(0x1b,0x57,1,0x1b,0x68,1);
   for(const ch of ascii(r.t))b.push(ch.charCodeAt(0));
   b.push(0x0a);
-  if(r.big)b.push(0x1b,0x69,0,0);
+  if(r.big)b.push(0x1b,0x57,0,0x1b,0x68,0);
   if(r.b)b.push(0x1b,0x46);
   if(r.red)b.push(0x1b,0x35);
  });
