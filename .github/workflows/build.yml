@@ -20,16 +20,19 @@ jobs:
       - name: Load permanent signing key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > $RUNNER_TEMP/maro.jks
-            echo "MARO_KEYSTORE=$RUNNER_TEMP/maro.jks" >> $GITHUB_ENV
-          else
-            echo "::warning::KEYSTORE_B64 secret not set - using a temporary key"
-          fi
-      - run: gradle assembleDebug --no-daemon
-        env:
-          MARO_KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          set +e
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::KEYSTORE_B64 secret is empty"; exit 1; fi
+          PW=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > $RUNNER_TEMP/maro.jks 2>/dev/null
+          echo "::notice::Key file size $(stat -c%s $RUNNER_TEMP/maro.jks) bytes (expected 2724), password length ${#PW} (expected 32)"
+          FP=$(keytool -list -v -keystore $RUNNER_TEMP/maro.jks -storepass "$PW" 2>&1 | grep SHA256: | head -1)
+          if [ -z "$FP" ]; then echo "::error::Key check failed: $(keytool -list -keystore $RUNNER_TEMP/maro.jks -storepass "$PW" 2>&1 | grep -v Picked | head -2 | tr '\n' ' ')"; exit 1; fi
+          echo "::notice::Signing key $FP"
+          echo "MARO_KEYSTORE=$RUNNER_TEMP/maro.jks" >> $GITHUB_ENV
+          echo "MARO_KEY_PASSWORD=$PW" >> $GITHUB_ENV
+      - run: gradle assembleDebug --no-daemon || (sleep 20 && gradle assembleDebug --no-daemon)
       - run: cp app/build/outputs/apk/debug/app-debug.apk MaroPOS.apk
       - uses: softprops/action-gh-release@v2
         with:
