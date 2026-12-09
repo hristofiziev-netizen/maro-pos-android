@@ -1,6 +1,7 @@
 package com.maro.pos;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Base64;
 import android.view.WindowManager;
@@ -27,6 +28,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         web.setWebViewClient(new WebViewClient());
         web.addJavascriptInterface(new Printer(), "AndroidPrinter");
+        web.addJavascriptInterface(new Sharer(), "AndroidShare");
         setContentView(web);
         web.loadUrl(POS_URL);
     }
@@ -34,6 +36,19 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    /** Called from the web page: opens Android's share sheet with the given text. */
+    public class Sharer {
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(send, "Share Maro POS"));
+            });
+        }
     }
 
     /** Called from the web page: sends raw printer bytes to ip:port over TCP. */

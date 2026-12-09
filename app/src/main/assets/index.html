@@ -143,6 +143,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <h2>Enter PIN</h2>
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
+  <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -622,6 +623,11 @@ $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
 $('testR').onclick=async()=>{cfg.rip=$('rip').value.trim()||cfg.rip;
  try{await printRows([{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:'Receipt printer test OK',c:1},{t:'1234567890'.repeat(5).slice(0,cfg.rcols||48)},{t:now(),c:1}],'receipt');toast('Receipt test sent ✓')}catch(e){fail(e)}};
 /* ---------- PIN lock + floor plan ---------- */
+const APP_URL='https://github.com/hristofiziev-netizen/maro-pos-android/releases/latest/download/MaroPOS.apk';
+$('shareApp').onclick=async()=>{const txt='Maro POS app (Android): '+APP_URL;
+ if(window.AndroidShare){window.AndroidShare.share(txt);return}
+ try{if(navigator.share){await navigator.share({title:'Maro POS',text:txt});return}}catch(e){}
+ try{await navigator.clipboard.writeText(APP_URL);toast('Download link copied')}catch(e){toast(APP_URL,6000)}};
 const PIN='3333',ADMIN_PIN='1111';let entry='';
 const view=v=>{document.body.dataset.v=v};
 function drawDots(){$('dots').innerHTML=Array.from({length:Math.max(4,entry.length)},(_,i)=>`<i class="${i<entry.length?'f':''}"></i>`).join('')}
