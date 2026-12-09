@@ -34,6 +34,15 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .wmain button{background:var(--ember);color:#fff;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:20px}
 .wmain button span{font-size:28px;font-weight:800}
 .wtogo button{background:none;color:var(--mute);text-decoration:underline;font-size:14px;padding:0 4px;min-height:44px}
+.acts5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0 10px}
+.acts5 button{background:var(--card);font-weight:800;font-size:15px}.acts5 button.on{background:#f3efe8;color:#1a1816}.acts5 button.alg.on{background:var(--ember);color:#fff}
+.ing{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.ing button{background:#3a3633;font-size:14px;padding:6px 8px;min-height:44px;line-height:1.15}
+.ing.alg button{background:#4a2a24}
+.lbl{display:block;margin-top:10px;font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{background:#f3efe8;color:#1a1816;font-size:13px;font-weight:700;min-height:36px;padding:0 10px}.chips button.r{background:var(--ember);color:#fff}
+.tap{cursor:pointer}
 .none{grid-column:1/-1;color:var(--mute);padding:30px 0;text-align:center}
 .grid{grid-column:1;overflow-y:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start}
 .item{background:var(--card);padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;min-height:88px;font-weight:600;line-height:1.2}
@@ -135,7 +144,7 @@ body[data-v=lock] .app,body[data-v=lock] #floor,body[data-v=floor] .app,body[dat
     <div class="tot" id="tot"></div>
     <div class="acts">
       <button class="send" id="send">Send to kitchen</button>
-      <button class="bill" id="billBtn">Print bill</button>
+      <button class="bill" id="billBtn">Print check</button>
       <button class="clr" id="close">Close table</button>
     </div>
   </aside>
@@ -144,20 +153,24 @@ body[data-v=lock] .app,body[data-v=lock] #floor,body[data-v=floor] .app,body[dat
 <div class="modal" id="mItem"><div class="box">
   <h2 id="miName"></h2>
   <div id="miBody"></div>
-  <label for="miNote">Note for kitchen</label>
-  <input id="miNote" placeholder="e.g. no onions, sauce on side">
-  <div class="chk"><input type="checkbox" id="miAllergy"><label for="miAllergy">Allergy (prints in red)</label></div>
-  <div class="row"><button id="miCancel">Cancel</button><button class="pri" id="miAdd">Add to order</button></div>
+  <div class="acts5" id="miAct"><button data-x="NO">No</button><button data-x="ADD">Add</button><button data-x="SUB">Sub</button><button data-x="EXTRA">Extra</button><button data-x="ALLERGY" class="alg">Allergy</button></div>
+  <div class="ing" id="miIng"></div>
+  <label class="lbl">Common allergens</label>
+  <div class="ing alg" id="miAlg"></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><input id="miOther" placeholder="Something else… (type, then tap Add)"><button id="miOtherAdd" style="background:var(--card);padding:0 16px;font-weight:700">Add</button></div>
+  <div class="chips" id="miMods"></div>
+  <div class="row"><button id="miRemove" style="margin-right:auto;color:#ff8a73">Remove item</button><button id="miCancel">Cancel</button><button class="pri" id="miAdd">Add to order</button></div>
 </div></div>
 
 <div class="modal" id="mSet"><div class="box">
   <h2>Settings</h2>
-  <label for="ip">Printer IP address</label><input id="ip">
+  <label for="ip">Kitchen printer IP (SP742)</label><input id="ip">
+  <label for="rip">Receipt printer IP (TSP143IV)</label><input id="rip">
   <label for="tax">Sales tax %</label><input id="tax" type="number" step="0.01">
   <label for="svc">Service charge % (parties of 6 or more)</label><input id="svc" type="number">
   <label for="cols">Characters per line</label><input id="cols" type="number">
   <small>Printing goes to http://[IP]/StarWebPRNT/SendMessage (Star WebPRNT).</small>
-  <div class="row"><button id="test">Test print</button><button id="setCancel">Cancel</button><button class="pri" id="setSave">Save</button></div>
+  <div class="row" style="flex-wrap:wrap"><button id="test">Test kitchen</button><button id="testR">Test receipt</button><button id="setCancel">Cancel</button><button class="pri" id="setSave">Save</button></div>
 </div></div>
 
 <div class="modal" id="mTabs"><div class="box">
@@ -208,7 +221,7 @@ const MENU=[
   ['Rigatoni Alfredo Chicken Mushroom',39],['Rigatoni Amatriciana',35],['Rigatoni Salsiccia',37],['Spaghetti Pesto Gamberi',40],['Special Pasta',36],['Penne Boscaiola',32]]},
  {c:'Entrees',bg:'#0a4fd6',items:[
   ['Skirt Steak',49,ST],['Lamb Chops',52,T],['Hanger Steak',56,ST],['Veal Chop Milanese',84],['Filet Patagonia',53,ST],['Chicken Parmigiana',35],
-  ['Ribeye 20oz',98,ST],['Bone-In Filet Mignon',68,ST],['Secreto Iberico',52,T],['Cap Steak',75,ST],
+  ['Ribeye 20oz',98,ST],['Bone-In Filet',68,ST],['Secreto Iberico',52,T],['Cap Steak',75,ST],
   ['Japanese Wagyu',92,{temp:true,addons:true,sizes:[['4oz',92],['8oz',169]]}],['Center Cut Steak',58,ST],
   ['Organic Rotisserie Chicken',39],['Salmon',42],['Maro\'s Burger',26,T],['Estofado',47],['Branzino',47],
   ['Lobster Tail',35],['4 Shrimp',24],['King Crab Legs',48],['---'],
@@ -237,6 +250,52 @@ const MENU=[
   WN('1955 Tinto Negro',0,262,132),WN('Salentein Reserve Gran Vu',0,350,320),['## France'],WN('Barton & Guestier Rhone',16,62,32),WN('Barton & Guestier Medoc',15,58,28)]},
  {c:'Soft Drinks',bg:'#2b8fe6',bar:true,parent:'Bar Menu',items:[['Sodas',6],['Orange Juice',7],['Acqua Panna',7],['Pellegrino',7],['Tea',6],['Latte',6],['Espresso',6],['Cappuccino',6],['Doppio Espresso',8],['Americano',6],['Corkage',35]]}
 ];
+const ALLERGENS=['Shellfish','Fish','Tree nuts','Peanuts','Gluten','Dairy','Eggs','Soy','Sesame','Garlic'];
+const SC=['Chimichurri','Roasted vegetables','Potatoes'];
+const ING={
+ 'Grilled Sausage':['Sausage','Bell peppers','Spanish onions'],
+ 'Gnocchi':['Mushrooms','Vodka cream sauce','Parmesan'],
+ 'Beef Carpaccio':['Celery','Parmesan','Lemon dressing'],
+ 'Soup':['Mushrooms','Herbs','Cream'],
+ 'Burrata & Beets Salad':['Burrata','Beets'],
+ 'Green Salad':['Mesclun','Cabbage','Carrots','Celery','Fennel','Balsamic vinaigrette'],
+ 'Chopped Wedge Salad':['Iceberg','Blue cheese dressing','Bacon'],
+ 'Maro Grilled Octopus Salad':['Octopus','Potatoes','Sausage','Celery','Red onions','Arugula'],
+ 'Blueberry & Gorgonzola Salad':['Arugula','Blueberries','Gorgonzola','Candied walnuts','Balsamic dressing'],
+ 'Fettuccine Pescatora':['Crab','Salmon','Shrimp','Octopus','Tomato wine sauce'],
+ 'Spaghetti alla Checca':['Tomatoes','Garlic','Basil'],
+ 'Mushroom Ravioli':['Mushrooms','Truffle cream sauce'],
+ 'Cavatelli Boscaiola':['Tomato cream sauce','Mushrooms','Green beans','Prosciutto','Parmesan','Truffle oil'],
+ 'Beef Ravioli':['Bolognese sauce'],
+ 'Spaghetti Carbonara':['Pancetta','Egg yolk','Parmesan'],
+ 'Risotto Gorgonzola':['Gorgonzola','Parmesan','Walnuts'],
+ 'Risotto Pescatora':['Salmon','Shrimp','Pesto'],
+ 'Risotto Salsiccia e Funghi':['Mushrooms','Sausage','Tomato sauce','Parmesan'],
+ 'Risotto Pomodoro & Burrata':['Tomato sauce','Burrata'],
+ 'Penne Bolognese':['Bolognese sauce','Parmesan'],
+ 'Penne Puttanesca':['Tomato sauce','Olives','Capers','Anchovies','Garlic'],
+ 'Penne Vodka Chicken':['Vodka sauce','Chicken','Parmesan'],
+ 'Penne Pomodoro':['Tomato sauce','Basil','Parmesan'],
+ 'Rigatoni Alfredo Chicken Mushroom':['Alfredo sauce','Chicken','Mushrooms','Parmesan'],
+ 'Rigatoni Amatriciana':['Pancetta','Tomato sauce','Onions','Pecorino'],
+ 'Rigatoni Salsiccia':['Sausage','Tomato sauce','Parmesan'],
+ 'Spaghetti Pesto Gamberi':['Pesto','Shrimp'],
+ 'Penne Boscaiola':['Tomato cream sauce','Mushrooms','Prosciutto','Parmesan'],
+ 'Skirt Steak':SC,'Ribeye 20oz':SC,'Bone-In Filet':SC,'Cap Steak':SC,'Center Cut Steak':SC,'Lamb Chops':SC,'Secreto Iberico':SC,
+ 'Hanger Steak':['Chimichurri','Arugula','Cherry tomatoes','Parmesan','Red onions','Potatoes','Balsamic glaze'],
+ 'Veal Chop Milanese':['Breadcrumbs','Arugula','Parmesan','Red onions','Tomatoes','Lemon dressing'],
+ 'Filet Patagonia':['Blue cheese','Bacon','Roasted vegetables','Potatoes'],
+ 'Chicken Parmigiana':['Breadcrumbs','Tomato sauce','Mozzarella','Pasta'],
+ 'Japanese Wagyu':['Grilled vegetables','Arugula salad','Potatoes'],
+ 'Organic Rotisserie Chicken':['Roasted vegetables','Potatoes'],
+ 'Salmon':['Roasted vegetables','Potatoes'],
+ 'Maro\'s Burger':['Brioche bun','Bacon','White cheddar','Lettuce','Tomato','Red onions','Garlic aioli','Avocado','Potatoes'],
+ 'Estofado':['Carrots','Celery','Onions','Potatoes','Malbec reduction'],
+ 'Branzino':['Herbs','Olive oil','Roasted vegetables','Potatoes'],
+ 'Kids\' Alfredo Pasta':['Alfredo sauce','Parmesan'],
+ 'Kids\' Burger':['Bun','Cheese','Lettuce','Tomato'],
+ 'Kids\' Grilled Cheese':['Bread','Cheese']
+};
 const ADDONS=[['Lobster tail',35],['Tiger shrimp (4)',24],['King crab legs',48]];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
@@ -244,7 +303,7 @@ const money=n=>'$'+n.toFixed(2);
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
-let cfg=Object.assign({ip:'192.168.0.142',tax:7.75,svc:20,cols:40},load('maro.cfg',{}));
+let cfg=Object.assign({ip:'192.168.0.142',rip:'192.168.0.28',rcols:48,tax:7.75,svc:20,cols:40},load('maro.cfg',{}));
 let tabs=load('maro.tabs',{});
 let cur=null, cat=-1, pending=null, course=1;
 function blank(){return{id:Date.now().toString(36),table:'',guests:2,server:'',type:'Dine in',lines:[],opened:Date.now()}}
@@ -270,44 +329,66 @@ function renderTicket(){
  const order=cur.lines.map((l,i)=>[l,i]).sort((a,b)=>(a[0].course||1)-(b[0].course||1)||a[1]-b[1]);let lastC=0;
  $('lines').innerHTML=cur.lines.length?order.map(([l,i])=>{
   const c=l.course||1,head=c!==lastC?`<li class="ch">Course ${c}</li>`:'';lastC=c;
-  const mods=[l.temp,...l.addons.map(a=>'+ '+a[0])].filter(Boolean).map(esc).join(', ');
+  const mods=[l.temp,...l.addons.map(a=>'+ '+a[0]),...(l.mods||[]).filter(m=>m.a!=='ALLERGY').map(m=>(m.a?m.a.charAt(0)+m.a.slice(1).toLowerCase()+' ':'')+m.t)].filter(Boolean).map(esc).join(', ');
+  const alg=(l.mods||[]).filter(m=>m.a==='ALLERGY').map(m=>m.t);
   return head+`<li class="${l.sent?'sent':''}"><div class="q"><button data-a="-" data-i="${i}">−</button><b>${l.qty}</b><button data-a="+" data-i="${i}">+</button></div>
-  <div><div class="n">${esc(l.name)}${l.sent?' ✓':''}</div>${mods?`<div class="m">${mods}</div>`:''}${l.note?`<div class="m ${l.allergy?'red':''}">${l.allergy?'ALLERGY: ':''}${esc(l.note)}</div>`:''}</div>
+  <div class="tap" data-e="${i}"><div class="n">${esc(l.name)}${l.sent?' ✓':''}</div>${mods?`<div class="m">${mods}</div>`:''}${alg.length?`<div class="m red">ALLERGY: ${esc(alg.join(', '))}</div>`:''}${l.note?`<div class="m ${l.allergy?'red':''}">${l.allergy?'ALLERGY: ':''}${esc(l.note)}</div>`:''}</div>
   <div class="p">${money(lineTotal(l))}</div></li>`}).join(''):'<li class="empty">Tap menu items to start an order</li>';
  const t=totals();
  $('tot').innerHTML=`<div><span>Subtotal</span><span>${money(t.sub)}</span></div>${t.svc?`<div><span>Service ${cfg.svc}% (6+ guests)</span><span>${money(t.svc)}</span></div>`:''}<div><span>Tax ${cfg.tax}%</span><span>${money(t.tax)}</span></div><div class="g"><span>Total</span><span>${money(t.grand)}</span></div>`;
  const unsent=cur.lines.filter(l=>!l.sent).length;$('send').textContent=unsent?`Send to kitchen (${unsent})`:'Send to kitchen';
 }
 
-function openItem(it){
- const o=it[2]||{};pending={name:it[0],price:it[1],temp:'',addons:[],o};
+let act='';
+function setAct(x){act=x;[...$('miAct').children].forEach(b=>b.classList.toggle('on',b.dataset.x===x))}
+function drawMods(){$('miMods').innerHTML=pending.mods.map((m,i)=>`<button class="${m.a==='ALLERGY'?'r':''}" data-m="${i}">${esc(m.a==='ALLERGY'?'Allergy: '+m.t:m.a?m.a.charAt(0)+m.a.slice(1).toLowerCase()+' '+m.t:m.t)} ✕</button>`).join('')}
+function openItem(it,editIdx){
+ const o=it[2]||{};const l=editIdx!=null?cur.lines[editIdx]:null;
+ pending={name:it[0],base:it[0],price:it[1],temp:l?l.temp:'',addons:l?l.addons.slice():[],mods:l?(l.mods||[]).slice():[],o,edit:editIdx,size:l?'x':''};
+ if(l&&l.note&&!(l.mods||[]).length)pending.mods.push({a:l.allergy?'ALLERGY':'',t:l.note});
  let h='';
- if(o.sizes)h+=`<label>Choose</label><div class="opts" id="optS">${o.sizes.map((z,i)=>`<button data-s="${i}">${z[0]} · $${z[1]}</button>`).join('')}</div>`;
- if(o.temp)h+=`<label>Temperature</label><div class="opts" id="optT">${TEMP.map(t=>`<button data-t="${t}">${t}</button>`).join('')}</div>`;
- if(o.addons)h+=`<label>Make it surf & turf</label><div class="opts" id="optA">${ADDONS.map((a,i)=>`<button data-a="${i}">${a[0]} +$${a[1]}</button>`).join('')}</div>`;
- if(o.truffle)h+=`<div class="opts" id="optA"><button data-tr="1">Truffle oil +$2</button></div>`;
- $('miName').textContent=`${it[0]} · ${money(it[1])}`;$('miBody').innerHTML=h;$('miNote').value='';$('miAllergy').checked=false;
+ if(o.sizes&&!l)h+=`<label>Choose</label><div class="opts" id="optS">${o.sizes.map((z,i)=>`<button data-s="${i}">${z[0]} · $${z[1]}</button>`).join('')}</div>`;
+ if(o.temp)h+=`<label>Temperature</label><div class="opts" id="optT">${TEMP.map(t=>`<button data-t="${t}" class="${pending.temp===t?'on':''}">${t}</button>`).join('')}</div>`;
+ if(o.addons)h+=`<label>Make it surf & turf</label><div class="opts" id="optA">${ADDONS.map((a,i)=>`<button data-a="${i}" class="${pending.addons.some(x=>x[0]===a[0])?'on':''}">${a[0]} +$${a[1]}</button>`).join('')}</div>`;
+ if(o.truffle)h+=`<div class="opts" id="optA"><button data-tr="1" class="${pending.addons.some(x=>x[0]==='Truffle oil')?'on':''}">Truffle oil +$2</button></div>`;
+ $('miName').textContent=l?l.name:`${it[0]} · ${money(it[1])}`;$('miBody').innerHTML=h;
+ const ing=ING[it[0]]||[];
+ $('miIng').innerHTML=ing.length?ing.map(x=>`<button data-g="${esc(x)}">${esc(x)}</button>`).join(''):'';
+ $('miAlg').innerHTML=ALLERGENS.map(x=>`<button data-g="${esc(x)}" data-al="1">${esc(x)}</button>`).join('');
+ $('miOther').value='';setAct('');drawMods();
+ $('miAdd').textContent=l?'Save':'Add to order';$('miRemove').style.display=l?'':'none';
  $('mItem').classList.add('on');
 }
+$('miAct').onclick=e=>{const b=e.target.closest('button');if(b)setAct(b.dataset.x)};
+function addMod(t,forceAllergy,free){if(!t)return;if(!forceAllergy&&!free&&!act){toast('Tap No, Add, Sub, Extra or Allergy first');return}const a=forceAllergy?'ALLERGY':act;if(pending.mods.some(m=>m.a===a&&m.t===t))return;pending.mods.push({a,t});drawMods()}
+$('miIng').onclick=e=>{const b=e.target.closest('button');if(b)addMod(b.dataset.g)};
+$('miAlg').onclick=e=>{const b=e.target.closest('button');if(b)addMod(b.dataset.g,true)};
+$('miOtherAdd').onclick=()=>{addMod($('miOther').value.trim(),false,true);$('miOther').value=''};
+$('miOther').addEventListener('keydown',e=>{if(e.key==='Enter'){addMod($('miOther').value.trim(),false,true);$('miOther').value=''}});
+$('miMods').onclick=e=>{const b=e.target.closest('button');if(!b)return;pending.mods.splice(+b.dataset.m,1);drawMods()};
 $('miBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.s){const z=pending.o.sizes[+b.dataset.s];pending.size=z[0];pending.price=z[1];[...$('optS').children].forEach(x=>x.classList.toggle('on',x===b))}
  if(b.dataset.t){pending.temp=b.dataset.t;[...$('optT').children].forEach(x=>x.classList.toggle('on',x===b))}
  if(b.dataset.a){const a=ADDONS[b.dataset.a];const i=pending.addons.findIndex(x=>x[0]===a[0]);i<0?pending.addons.push(a):pending.addons.splice(i,1);b.classList.toggle('on')}
  if(b.dataset.tr){const i=pending.addons.findIndex(x=>x[0]==='Truffle oil');i<0?pending.addons.push(['Truffle oil',2]):pending.addons.splice(i,1);b.classList.toggle('on')}});
 $('miCancel').onclick=()=>$('mItem').classList.remove('on');
+$('miRemove').onclick=()=>{cur.lines.splice(pending.edit,1);$('mItem').classList.remove('on');persist();renderTicket()};
 $('miAdd').onclick=()=>{
  if(pending.o.sizes&&!pending.size){toast('Pick a size');return}
  if(pending.o.temp&&!pending.temp){toast('Pick a temperature');return}
+ if(pending.edit!=null){const l=cur.lines[pending.edit];l.temp=pending.temp;l.addons=pending.addons;l.mods=pending.mods;l.note='';l.allergy=false;
+  $('mItem').classList.remove('on');persist();renderTicket();return}
  if(pending.size)pending.name=pending.name+' '+pending.size;
- cur.lines.push({name:pending.name,price:pending.price,temp:pending.temp,addons:pending.addons,note:$('miNote').value.trim(),allergy:$('miAllergy').checked,qty:1,sent:false,course,bar:!!(MENU[cat]&&MENU[cat].bar)});
+ cur.lines.push({name:pending.name,base:pending.base,price:pending.price,temp:pending.temp,addons:pending.addons,mods:pending.mods,note:'',allergy:false,qty:1,sent:false,course,bar:!!(MENU[cat]&&MENU[cat].bar)});
  $('mItem').classList.remove('on');persist();renderTicket()};
+function findItem(base){for(const m of MENU)for(const it of (m.items||[]))if(it[0]===base)return it;return[base,0]}
 
 $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=+b.dataset.i;renderCats();renderGrid()};
 $('grid').onclick=e=>{const t=e.target.closest('.ctile');
  if(t){const m=MENU[+t.dataset.c];if(m.open){openCustom(m.open);return}cat=+t.dataset.c;renderCats();renderGrid();return}
  const b=e.target.closest('.item');if(!b)return;const it=MENU[cat].items[b.dataset.i];if(it[1]==null){openCustom('food');$('oTitle').textContent=it[0];$('oName').value=it[0];setTimeout(()=>$('oPrice').focus(),60);return}
  const o=it[2]||{};if(o.wine){openWine(it);return}
- if(!o.temp&&!o.sizes&&!o.addons&&!o.truffle){cur.lines.push({name:it[0],price:it[1],temp:'',addons:[],note:'',allergy:false,qty:1,sent:false,course,bar:!!MENU[cat].bar});persist();renderTicket();toast(it[0]+' added',1200);return}
+ if(!o.temp&&!o.sizes&&!o.addons&&!o.truffle){cur.lines.push({name:it[0],base:it[0],mods:[],price:it[1],temp:'',addons:[],note:'',allergy:false,qty:1,sent:false,course,bar:!!MENU[cat].bar});persist();renderTicket();toast(it[0]+' added',1200);return}
  openItem(it)};
 function openWine(it){const z=it[2].sizes,main=z.filter(x=>x[0]!=='To-go bottle'),tg=z.find(x=>x[0]==='To-go bottle');
  $('wName').textContent=it[0];
@@ -324,7 +405,10 @@ $('oAdd').onclick=()=>{const n=$('oName').value.trim(),pr=parseFloat($('oPrice')
  if(!n){toast('Enter a name');return}if(!(pr>=0)){toast('Enter a price');return}
  cur.lines.push({name:n,price:Math.round(pr*100)/100,temp:'',addons:[],note:$('oNote').value.trim(),allergy:false,qty:1,sent:false,course,bar:$('mOpen').dataset.k==='drink'});
  $('mOpen').classList.remove('on');persist();renderTicket()};
-$('lines').onclick=e=>{const b=e.target.closest('button');if(!b)return;const l=cur.lines[b.dataset.i];
+$('lines').onclick=e=>{const tp=e.target.closest('.tap');if(tp&&!e.target.closest('button')){const l=cur.lines[+tp.dataset.e];
+  if(l.bar){toast('Drinks have no modifiers');return}if(l.sent){toast('Already sent to the kitchen',2500);return}
+  openItem(findItem(l.base||l.name),+tp.dataset.e);return}
+ const b=e.target.closest('button');if(!b)return;const l=cur.lines[b.dataset.i];
  if(b.dataset.a==='+'){l.qty++;l.sent=false}else{l.qty--;if(l.qty<1)cur.lines.splice(b.dataset.i,1)}persist();renderTicket()};
 [['tbl','table'],['srv','server'],['ord','type']].forEach(([id,k])=>$(id).addEventListener('input',()=>{cur[k]=$(id).value;persist();renderTicket()}));
 $('gst').addEventListener('input',()=>{cur.guests=Math.max(0,+$('gst').value||0);persist();renderTicket()});
@@ -338,29 +422,31 @@ function build(rows){let x='<initialization/>';rows.forEach(r=>{
  x+=`<text${r.big?' width="2" height="2"':''}${r.b?' emphasis="true"':''} color="${r.red?'color2':'color1'}">${esc(r.t)}&#10;</text>`});
  return x+'<cutpaper feed="true" type="partial"/>'}
 /* Star Line Mode bytes for the native Android app (raw TCP port 9100) */
-function starBytes(rows){
+function starBytes(rows,thermal){
  const b=[0x1b,0x40];
  const ascii=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\x20-\x7e]/g,'');
  rows.forEach(r=>{
-  if(r.red)b.push(0x1b,0x34);
+  if(r.red&&!thermal)b.push(0x1b,0x34);
   if(r.b)b.push(0x1b,0x45);
   if(r.c)b.push(0x1b,0x1d,0x61,1);
-  if(r.big)b.push(0x1b,0x57,1,0x1b,0x68,1);
-  if(r.tall)b.push(0x1b,0x68,1);
+  if(r.big)thermal?b.push(0x1b,0x69,1,1):b.push(0x1b,0x57,1,0x1b,0x68,1);
+  if(r.tall)thermal?b.push(0x1b,0x69,1,0):b.push(0x1b,0x68,1);
   for(const ch of ascii(r.t))b.push(ch.charCodeAt(0));
   b.push(0x0a);
-  if(r.big)b.push(0x1b,0x57,0,0x1b,0x68,0);
-  if(r.tall)b.push(0x1b,0x68,0);
+  if(r.big)thermal?b.push(0x1b,0x69,0,0):b.push(0x1b,0x57,0,0x1b,0x68,0);
+  if(r.tall)thermal?b.push(0x1b,0x69,0,0):b.push(0x1b,0x68,0);
   if(r.c)b.push(0x1b,0x1d,0x61,0);
   if(r.b)b.push(0x1b,0x46);
-  if(r.red)b.push(0x1b,0x35);
+  if(r.red&&!thermal)b.push(0x1b,0x35);
  });
  b.push(0x0a,0x0a,0x0a,0x1b,0x64,0x03);
  let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s);
 }
-async function printRows(rows){
+async function printRows(rows,target){
+ const rc=target==='receipt';
  if(window.AndroidPrinter){
-  const r=window.AndroidPrinter.print(cfg.ip,9100,starBytes(rows));
+  const r=window.AndroidPrinter.print(rc?cfg.rip:cfg.ip,9100,starBytes(rows,rc));
+  if(r!=='ok'&&rc){throw new Error('Receipt printer: '+r)}
   if(r==='ok'){setStatus(true);return true}
   setStatus(false,r);throw new Error(r);
  }
@@ -397,9 +483,10 @@ $('send').onclick=async()=>{
  const rows=[{t:pad(now(),cur.guests?`Guests: ${cur.guests}`:'No covers')},...(cur.server?[{t:`Server: ${cur.server}`}]:[]),{t:''},{t:cur.type==='To go'?'** TO GO **':'TABLE '+cur.table,big:1,b:1,c:1},{t:'-'.repeat(W())}];
  items.sort((a,b)=>(a.course||1)-(b.course||1));let prevC=0;
  items.forEach(l=>{const c=l.course||1;if(prevC&&c!==prevC)rows.push({t:'='.repeat(W()),b:1},{t:''});prevC=c;
-  rows.push({t:`${l.qty} x ${l.name}`,big:1,b:1});
-  if(l.temp)rows.push({t:'  '+l.temp.toUpperCase(),b:1,big:1});
-  l.addons.forEach(a=>rows.push({t:'  + '+a[0],b:1,big:1}));
+  const half=Math.floor(W()/2);wrap(`${l.qty} x ${l.name}`,half).forEach((t,k)=>rows.push({t:(k?'    ':'')+t,big:1,b:1}));
+  if(l.temp)rows.push({t:'  '+l.temp.toUpperCase(),b:1,big:1,red:1});
+  l.addons.forEach(a=>wrap('  + '+a[0],half).forEach(t=>rows.push({t,b:1,big:1})));
+  (l.mods||[]).forEach(m=>{const al=m.a==='ALLERGY';wrap((al?'ALLERGY ':(m.a?m.a+' ':'* '))+m.t.toUpperCase(),half-2).forEach((t,k)=>rows.push({t:(k?'    ':'  ')+t,b:1,big:1,red:al?1:0}))});
   if(l.note)wrap((l.allergy?'!! ALLERGY: ':'  * ')+l.note,Math.floor(W()/2)).forEach(t=>rows.push({t,red:l.allergy||0,b:1,big:1}));
   rows.push({t:''})});
  if(cur.lines.some(l=>l.sent&&!l.bar))rows.push({t:'(Add-on to earlier order)',red:1});
@@ -407,13 +494,16 @@ $('send').onclick=async()=>{
 };
 $('billBtn').onclick=async()=>{
  if(!cur.lines.length){toast('Order is empty');return}
- const t=totals();const rows=[{t:'MARO WOOD GRILL',big:1,b:1},{t:'1915 S Coast Hwy, Laguna Beach'},{t:'949.793.4044'},{t:'-'.repeat(W())},
-  {t:pad(cur.type==='To go'?'To go':'Table '+cur.table,cur.guests?`Guests ${cur.guests}`:'')},{t:now()},{t:'-'.repeat(W())}];
- cur.lines.forEach(l=>{rows.push({t:pad(`${l.qty} ${l.name}`.slice(0,W()-10),money(l.price*l.qty).slice(1))});l.addons.forEach(a=>rows.push({t:pad('  + '+a[0],(a[1]*l.qty).toFixed(2))}))});
- rows.push({t:'-'.repeat(W())},{t:pad('Subtotal',t.sub.toFixed(2))});
- if(t.svc)rows.push({t:pad(`Service charge ${cfg.svc}%`,t.svc.toFixed(2))});
- rows.push({t:pad(`Tax ${cfg.tax}%`,t.tax.toFixed(2))},{t:pad('TOTAL',money(t.grand)),b:1,red:1},{t:''},{t:pad('Tip','______')},{t:''},{t:pad('Total','______')},{t:''},{t:'Thank you!',b:1});
- try{await printRows(rows);toast('Bill printed ✓')}catch(e){fail(e)}
+ const R=cfg.rcols||48,P=(l,r)=>pad(l,r,R),line={t:'-'.repeat(R)};
+ const t=totals();const rows=[{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:'1915 South Coast Highway',c:1},{t:'Laguna Beach, CA',c:1},{t:'949.793.4044',c:1},line,
+  {t:P(cur.type==='To go'?'To go':'Table '+cur.table,cur.guests?`Guests: ${cur.guests}`:'')},{t:P(now(),cur.server?`Server: ${cur.server}`:'')},line];
+ cur.lines.forEach(l=>{const pr=(l.price*l.qty).toFixed(2);wrap(`${l.qty} ${l.name}`,R-10).forEach((x,k)=>rows.push({t:k?'  '+x:P(x,pr)}));
+  l.addons.forEach(a=>rows.push({t:P('    + '+a[0],(a[1]*l.qty).toFixed(2))}))});
+ rows.push(line,{t:P('Subtotal',t.sub.toFixed(2))});
+ if(t.svc)rows.push({t:P(`Service charge ${cfg.svc}%`,t.svc.toFixed(2))});
+ rows.push({t:P(`Sales tax ${cfg.tax}%`,t.tax.toFixed(2))},{t:pad('TOTAL',money(t.grand),Math.floor(R/2)),big:1,b:1},{t:''},
+  {t:P('Tip','____________')},{t:''},{t:P('Total','____________')},{t:''},{t:''},{t:P('Signature','____________________')},{t:''},{t:'Thank you!',b:1,c:1},{t:'www.marowoodgrill.com',c:1});
+ try{await printRows(rows,'receipt');toast('Check printed ✓')}catch(e){fail(e)}
 };
 $('close').onclick=async()=>{
  if(cur.lines.some(l=>!l.sent)&&!await ask('Unsent items','Some items were never sent to the kitchen. Close the table anyway?'))return;
@@ -429,12 +519,14 @@ $('newTab').onclick=()=>{persist();cur=blank();$('mTabs').classList.remove('on')
 $('tabsClose').onclick=()=>$('mTabs').classList.remove('on');
 
 /* ---------- settings ---------- */
-$('openSet').onclick=()=>{$('ip').value=cfg.ip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
+$('openSet').onclick=()=>{$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
 $('setCancel').onclick=()=>$('mSet').classList.remove('on');
-$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40))};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
+$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40))};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
 $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
  try{await printRows([{t:'MARO POS',big:1,b:1},{t:'Test print OK'},{t:'Red line test',red:1},{t:'1234567890'.repeat(5).slice(0,W())},{t:now()}]);toast('Test print sent ✓')}catch(e){fail(e)}};
 
+$('testR').onclick=async()=>{cfg.rip=$('rip').value.trim()||cfg.rip;
+ try{await printRows([{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:'Receipt printer test OK',c:1},{t:'1234567890'.repeat(5).slice(0,cfg.rcols||48)},{t:now(),c:1}],'receipt');toast('Receipt test sent ✓')}catch(e){fail(e)}};
 /* ---------- PIN lock + floor plan ---------- */
 const PIN='33333';let entry='';
 const view=v=>{document.body.dataset.v=v};
