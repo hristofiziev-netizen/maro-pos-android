@@ -43,6 +43,8 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chips button{background:#f3efe8;color:#1a1816;font-size:13px;font-weight:700;min-height:36px;padding:0 10px}.chips button.r{background:var(--ember);color:#fff}
 .tap{cursor:pointer}
+.lines .del{width:40px;min-height:40px;background:none;color:#b23a22;display:flex;align-items:center;justify-content:center;padding:0}
+.lines li.ch{grid-template-columns:none}
 .none{grid-column:1/-1;color:var(--mute);padding:30px 0;text-align:center}
 .grid{grid-column:1;overflow-y:auto;padding:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start}
 .item{background:var(--card);padding:12px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;min-height:88px;font-weight:600;line-height:1.2}
@@ -53,7 +55,7 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .thead label{font-size:13px;color:#6b645b}
 .thead input,.thead select{background:#fff;color:#1a1816;border-color:#d8d0c3}
 .lines{flex:1;overflow-y:auto;padding:6px 14px;margin:0;list-style:none}
-.lines li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid #ece5d9}
+.lines li{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid #ece5d9}
 .lines .q{display:flex;gap:4px;align-items:center}
 .lines .q button{width:34px;min-height:34px;background:#ece5d9;font-weight:700}
 .lines .n{font-weight:600}.lines .m{font-size:13px;color:#6b645b}.lines .m.red{color:var(--ember);font-weight:700}
@@ -406,7 +408,7 @@ function renderTicket(){
   const alg=(l.mods||[]).filter(m=>m.a==='ALLERGY').map(m=>m.t);
   return head+`<li class="${l.sent?'sent':''}"><div class="q"><button data-a="-" data-i="${i}">−</button><b>${l.qty}</b><button data-a="+" data-i="${i}">+</button></div>
   <div class="tap" data-e="${i}"><div class="n">${esc(l.name)}${l.sent?' ✓':''}</div>${mods?`<div class="m">${mods}</div>`:''}${alg.length?`<div class="m red">ALLERGY: ${esc(alg.join(', '))}</div>`:''}${l.note?`<div class="m ${l.allergy?'red':''}">${l.allergy?'ALLERGY: ':''}${esc(l.note)}</div>`:''}</div>
-  <div class="p">${money(lineTotal(l))}</div></li>`}).join(''):'<li class="empty">Tap menu items to start an order</li>';
+  <div class="p">${money(lineTotal(l))}</div><button class="del" data-del="${i}" aria-label="Void item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></li>`}).join(''):'<li class="empty">Tap menu items to start an order</li>';
  const t=totals();
  $('tot').innerHTML=`<div><span>Subtotal</span><span>${money(t.sub)}</span></div>${t.svc?`<div><span>Service ${cfg.svc}% (6+ guests)</span><span>${money(t.svc)}</span></div>`:''}<div><span>Tax ${cfg.tax}%</span><span>${money(t.tax)}</span></div><div class="g"><span>Total</span><span>${money(t.grand)}</span></div>`;
  const unsent=cur.lines.filter(l=>!l.sent).length;$('send').textContent=unsent?`Send to kitchen (${unsent})`:'Send to kitchen';
@@ -478,10 +480,20 @@ $('oAdd').onclick=()=>{const n=$('oName').value.trim(),pr=parseFloat($('oPrice')
  if(!n){toast('Enter a name');return}if(!(pr>=0)){toast('Enter a price');return}
  cur.lines.push({name:n,price:Math.round(pr*100)/100,temp:'',addons:[],note:$('oNote').value.trim(),allergy:false,qty:1,sent:false,course,bar:$('mOpen').dataset.k==='drink',cat:$('mOpen').dataset.k==='drink'?'Open Drinks':'Open Food'});
  $('mOpen').classList.remove('on');persist();renderTicket()};
+$('lines').addEventListener('click',async e=>{const d=e.target.closest('.del');if(!d)return;e.stopImmediatePropagation();
+ const i=+d.dataset.del,l=cur.lines[i];
+ if(!await ask('Void '+l.name+'?',l.sent?(l.bar?'This drink was already rung in. It will be removed from the check.':'This item was already sent. A VOID ticket will print in the kitchen.'):'This removes it from the order.'))return;
+ if(l.sent&&!l.bar){const half=Math.floor(W()/2);const rows=[{t:pad(now(),''),},{t:'*** VOID ***',big:1,b:1,c:1,red:1},{t:cur.type==='To go'?'TO GO':'TABLE '+cur.table,big:1,b:1,c:1},{t:'-'.repeat(W())}];
+  wrap(`${l.qty} x ${l.name}`,half).forEach(t=>rows.push({t,big:1,b:1,red:1}));
+  try{await printRows(rows)}catch(er){fail(er)}}
+ cur.voids=cur.voids||[];cur.voids.push({name:l.name,qty:l.qty,total:lineTotal(l),sent:!!l.sent,ts:Date.now()});
+ cur.lines.splice(i,1);persist();renderTicket();toast('Item voided')},true);
 $('lines').onclick=e=>{const tp=e.target.closest('.tap');if(tp&&!e.target.closest('button')){const l=cur.lines[+tp.dataset.e];
   if(l.bar){toast('Drinks have no modifiers');return}if(l.sent){toast('Already sent to the kitchen',2500);return}
   openItem(findItem(l.base||l.name),+tp.dataset.e);return}
  const b=e.target.closest('button');if(!b)return;const l=cur.lines[b.dataset.i];
+ if(b.dataset.a==='-'&&l.sent){toast('Already sent — use the trash can to void it',2500);return}
+ if(b.dataset.a==='+'&&l.sent){cur.lines.push(Object.assign(JSON.parse(JSON.stringify(l)),{qty:1,sent:false}));persist();renderTicket();return}
  if(b.dataset.a==='+'){l.qty++;l.sent=false}else{l.qty--;if(l.qty<1)cur.lines.splice(b.dataset.i,1)}persist();renderTicket()};
 [['tbl','table'],['srv','server'],['ord','type']].forEach(([id,k])=>$(id).addEventListener('input',()=>{cur[k]=$(id).value;persist();renderTicket()}));
 $('gst').addEventListener('input',()=>{cur.guests=Math.max(0,+$('gst').value||0);persist();renderTicket()});
@@ -583,7 +595,7 @@ $('close').onclick=async()=>{
  if(!await ask('Close table '+(cur.table||''),'This removes the order from open tables.'))return;
  if(cur.lines.length){const t=totals();const sales=load('maro.sales',[]);
   sales.push({id:cur.id,opened:cur.opened,closed:Date.now(),table:cur.table,type:cur.type,guests:cur.guests,server:cur.server,
-   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,qty:l.qty,total:lineTotal(l)})),sub:t.sub,svc:t.svc,tax:t.tax,grand:t.grand});
+   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,qty:l.qty,total:lineTotal(l)})),sub:t.sub,svc:t.svc,tax:t.tax,grand:t.grand,voids:cur.voids||[]});
   save('maro.sales',sales)}
  delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Table closed');showFloor()};
 
@@ -709,8 +721,9 @@ $('atabs').onclick=e=>{const b=e.target.closest('button');if(b)aTab(b.dataset.t)
 const kv=(k,v,c='')=>`<div class="${c}">${esc(k)}</div><div class="r ${c}">${esc(v)}</div>`;
 let lastRep=null;
 const fDT=ts=>{const d=new Date(ts);return `${DN[d.getDay()]}, ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getDate()}, ${fT(ts)}`};
-function salesSum(sales){const r={checks:sales.length,covers:0,items:0,svc:0,returns:0,disc:0,tax:0,tips:0,gift:0,refunds:0,food:0,drink:0,cats:{},top:{},servers:{},pay:{}};
+function salesSum(sales){const r={voidN:0,voidT:0,checks:sales.length,covers:0,items:0,svc:0,returns:0,disc:0,tax:0,tips:0,gift:0,refunds:0,food:0,drink:0,cats:{},top:{},servers:{},pay:{}};
  sales.forEach(x=>{r.covers+=+x.guests||0;r.items+=x.sub;r.svc+=x.svc;r.tax+=x.tax;r.tips+=x.tip||0;r.disc+=x.disc||0;
+  (x.voids||[]).forEach(v=>{r.voidN+=v.qty;r.voidT+=v.total});
   const sv=x.server||'No server';r.servers[sv]=(r.servers[sv]||0)+x.sub;
   const pm=x.payment||'Not recorded';const pp=r.pay[pm]||(r.pay[pm]={n:0,t:0});pp.n++;pp.t+=x.grand+(x.tip||0);
   x.lines.forEach(l=>{l.bar?r.drink+=l.total:r.food+=l.total;const c=l.cat||'Other';r.cats[c]=(r.cats[c]||0)+l.total;const it=r.top[l.name]||(r.top[l.name]={q:0,t:0});it.q+=l.qty;it.t+=l.total})});
@@ -732,7 +745,7 @@ function blocksRows(head,blocks){const R=cfg.rcols||48,P=(a,b)=>pad(a,b,R),L={t:
 function runReport(from,to,title){const sales=load('maro.sales',[]).filter(x=>x.closed>=from&&x.closed<to);const r=salesSum(sales);
  const head=[title,'Reported on '+fDT(Date.now()),fDT(from)+' -',fDT(Math.min(to,Date.now()))];
  const lab=laborSum(from,to);
- const blocks=[['SUMMARY',[['Checks closed',String(r.checks)],['Average check',money(r.checks?r.total/r.checks:0)],['Food sales',money(r.food)],['Drink sales',money(r.drink)]]],...salesBlocks(r).slice(0,2),
+ const blocks=[['SUMMARY',[['Checks closed',String(r.checks)],['Average check',money(r.checks?r.total/r.checks:0)],['Food sales',money(r.food)],['Drink sales',money(r.drink)],['Voided items',r.voidN+' ('+money(r.voidT)+')']]],...salesBlocks(r).slice(0,2),
   ['LABOR',[['Labor hours',lab.hrs.toFixed(2)+' ('+hfmt(lab.hrs)+')'],...lab.rows.map(([n,h,c])=>['  '+n+' '+h.toFixed(2)+'h',c==null?'no rate':money(c)]),['Total labor cost',money(lab.cost),1],['Labor % of net sales',r.net?(lab.cost/r.net*100).toFixed(1)+'%':'—']]],
   ...salesBlocks(r).slice(2)];
  lastRep={head,blocks};
