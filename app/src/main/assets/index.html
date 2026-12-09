@@ -112,6 +112,8 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .card{background:var(--panel);border-radius:14px;padding:16px;margin-top:14px}
 .card h3{margin:0 0 10px;font-size:18px}
 .kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;font-variant-numeric:tabular-nums}.kv .r{text-align:right;white-space:nowrap}
+.sq h3{font-size:22px}.sq .sub{margin:2px 0;color:var(--mute)}.sh{font-weight:800;border-top:2px solid #555;border-bottom:2px solid #555;padding:6px 0;margin:14px 0 8px;letter-spacing:.03em}
+.kv .b{font-weight:800}.kv .ind{padding-left:14px}
 .kv .tt{font-weight:800;font-size:18px;border-top:1px solid #444;padding-top:6px}
 .ts{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
 .ts th,.ts td{padding:8px 6px;border-bottom:1px solid #3a3633;text-align:left}.ts td.r,.ts th.r{text-align:right;white-space:nowrap}
@@ -146,6 +148,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="st" id="cSt"></div>
   <div class="cbtns"><button class="cin" id="cIn">Clock in</button><button class="cout" id="cOut">Clock out</button></div>
   <button class="cbreak" id="cBreak">Take a break</button>
+  <button class="cbreak" id="cRep">Print my shift report</button>
   <button class="pill" id="cDone" style="margin-top:20px">Done</button>
 </div>
 <div id="admin">
@@ -691,6 +694,8 @@ $('cOut').onclick=()=>{const ps=load('maro.punches',[]);const s=ps.find(x=>x.emp
  (s.breaks||[]).forEach(b=>{if(!b.e)b.e=t});s.out=t;save('maro.punches',ps);clockDone(`Clocked out at ${fT(t)} · ${hfmt(shiftHrs(s))} today`)};
 $('cBreak').onclick=()=>{const ps=load('maro.punches',[]);const s=ps.find(x=>x.emp===clockEmp.id&&!x.out);if(!s)return;s.breaks=s.breaks||[];
  const ob=s.breaks.find(b=>!b.e);if(ob){ob.e=Date.now();save('maro.punches',ps);clockDone('Break ended at '+fT(ob.e))}else{s.breaks.push({s:Date.now(),e:null});save('maro.punches',ps);clockDone('Break started at '+fT(Date.now()))}};
+$('cRep').onclick=async()=>{clearTimeout(clockBack);const ps=load('maro.punches',[]).filter(x=>x.emp===clockEmp.id).sort((a,b)=>b.in-a.in);if(!ps.length){toast('No shifts yet');return}
+ const sr=shiftReport(ps[0],clockEmp);try{await printRows(blocksRows(sr.head,sr.blocks),'receipt');toast('Shift report printed ✓')}catch(e){fail(e)}};
 $('cDone').onclick=()=>{clearTimeout(clockBack);view('lock')};
 
 /* ---------- manager portal ---------- */
@@ -700,33 +705,49 @@ function aTab(t){[...$('atabs').children].forEach(b=>b.classList.toggle('on',b.d
  if(t==='emp')drawEmps();if(t==='ts'&&!$('tFrom').value)tsWeek(0)}
 $('atabs').onclick=e=>{const b=e.target.closest('button');if(b)aTab(b.dataset.t)};
 
-/* sales reports */
-let lastRep=null;
-function runReport(from,to,title){const sales=load('maro.sales',[]).filter(x=>x.closed>=from&&x.closed<to);
- const r={title,from,to,checks:sales.length,guests:0,food:0,drink:0,sub:0,svc:0,tax:0,grand:0,cats:{},items:{},servers:{}};
- sales.forEach(x=>{r.guests+=+x.guests||0;r.sub+=x.sub;r.svc+=x.svc;r.tax+=x.tax;r.grand+=x.grand;const sv=x.server||'No server';r.servers[sv]=(r.servers[sv]||0)+x.sub;
-  x.lines.forEach(l=>{l.bar?r.drink+=l.total:r.food+=l.total;const c=l.cat||'Other';r.cats[c]=(r.cats[c]||0)+l.total;
-   const it=r.items[l.name]||(r.items[l.name]={q:0,t:0});it.q+=l.qty;it.t+=l.total})});
- lastRep=r;drawReport(r)}
+/* sales reports (Square-style layout) */
 const kv=(k,v,c='')=>`<div class="${c}">${esc(k)}</div><div class="r ${c}">${esc(v)}</div>`;
-function drawReport(r){const end=addDays(r.to,-1);
- const top=Object.entries(r.items).sort((a,b)=>b[1].t-a[1].t).slice(0,15);
- $('rOut').innerHTML=`<div class="card"><h3>${esc(r.title)} · ${esc(fD(r.from))}${r.to-r.from>DAY?' – '+esc(fD(end)):''}</h3>
-  ${r.checks?'':'<p style="color:var(--mute)">No closed checks in this period yet. Sales are recorded when a table is closed.</p>'}
-  <div class="kv">${kv('Checks',r.checks)}${kv('Guests',r.guests)}${kv('Average check',money(r.checks?r.grand/r.checks:0))}${kv('Food sales',money(r.food))}${kv('Drink sales',money(r.drink))}${kv('Net sales (before tax)',money(r.sub))}${kv('Service charges',money(r.svc))}${kv('Sales tax '+cfg.tax+'%',money(r.tax))}${kv('Total',money(r.grand),'tt')}</div></div>
-  <div class="card"><h3>By category</h3><div class="kv">${Object.entries(r.cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>kv(k,money(v))).join('')||'—'}</div></div>
-  <div class="card"><h3>Top items</h3><div class="kv">${top.map(([k,v])=>kv(v.q+' × '+k,money(v.t))).join('')||'—'}</div></div>
-  <div class="card"><h3>By server</h3><div class="kv">${Object.entries(r.servers).sort((a,b)=>b[1]-a[1]).map(([k,v])=>kv(k,money(v))).join('')||'—'}</div></div>
-  <button class="big" id="rPrint" style="margin-top:14px;min-height:64px;font-size:20px">Print report</button>`;
- $('rPrint').onclick=printReport}
-async function printReport(){const r=lastRep;if(!r)return;const R=cfg.rcols||48,P=(a,b)=>pad(a,b,R),L={t:'-'.repeat(R)};
- const rows=[{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:r.title.toUpperCase(),b:1,c:1},{t:fD(r.from)+(r.to-r.from>DAY?' - '+fD(addDays(r.to,-1)):''),c:1},{t:'Printed '+now(),c:1},L,
-  {t:P('Checks',String(r.checks))},{t:P('Guests',String(r.guests))},{t:P('Average check',money(r.checks?r.grand/r.checks:0))},{t:P('Food sales',money(r.food))},{t:P('Drink sales',money(r.drink))},
-  {t:P('Net sales',money(r.sub))},{t:P('Service charges',money(r.svc))},{t:P('Sales tax',money(r.tax))},{t:P('TOTAL',money(r.grand)),b:1},L,{t:'BY CATEGORY',b:1}];
- Object.entries(r.cats).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>rows.push({t:P(k,money(v))}));
- rows.push(L,{t:'TOP ITEMS',b:1});Object.entries(r.items).sort((a,b)=>b[1].t-a[1].t).slice(0,15).forEach(([k,v])=>rows.push({t:P((v.q+' x '+k).slice(0,R-12),money(v.t))}));
- rows.push(L,{t:'BY SERVER',b:1});Object.entries(r.servers).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>rows.push({t:P(k,money(v))}));
- try{await printRows(rows,'receipt');toast('Report printed ✓')}catch(e){fail(e)}}
+let lastRep=null;
+const fDT=ts=>{const d=new Date(ts);return `${DN[d.getDay()]}, ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getDate()}, ${fT(ts)}`};
+function salesSum(sales){const r={checks:sales.length,covers:0,items:0,svc:0,returns:0,disc:0,tax:0,tips:0,gift:0,refunds:0,food:0,drink:0,cats:{},top:{},servers:{},pay:{}};
+ sales.forEach(x=>{r.covers+=+x.guests||0;r.items+=x.sub;r.svc+=x.svc;r.tax+=x.tax;r.tips+=x.tip||0;r.disc+=x.disc||0;
+  const sv=x.server||'No server';r.servers[sv]=(r.servers[sv]||0)+x.sub;
+  const pm=x.payment||'Not recorded';const pp=r.pay[pm]||(r.pay[pm]={n:0,t:0});pp.n++;pp.t+=x.grand+(x.tip||0);
+  x.lines.forEach(l=>{l.bar?r.drink+=l.total:r.food+=l.total;const c=l.cat||'Other';r.cats[c]=(r.cats[c]||0)+l.total;const it=r.top[l.name]||(r.top[l.name]={q:0,t:0});it.q+=l.qty;it.t+=l.total})});
+ r.gross=r.items+r.svc;r.net=r.gross-r.returns-r.disc;r.total=r.net+r.tax+r.tips+r.gift-r.refunds;r.collected=Object.values(r.pay).reduce((a,p)=>a+p.t,0);return r}
+const neg=v=>v?'-'+money(v):money(0);
+function salesBlocks(r){return [
+ ['SALES',[['Covers',String(r.covers)],['Gross sales',money(r.gross),1],['  Items',money(r.items)],['  Service charges',money(r.svc)],['Returns',neg(r.returns)],['Discounts & comps',neg(r.disc)],
+  ['Net sales',money(r.net),1],['Tax',money(r.tax)],['Tips',money(r.tips)],['Gift card sales',money(r.gift)],['Refunds by amount',neg(r.refunds)],['Total',money(r.total),1]]],
+ ['PAYMENTS',[['Total collected',money(r.collected),1],...['Card','Cash','Gift Card'].map(k=>[`  ${k} x ${r.pay[k]?r.pay[k].n:0}`,money(r.pay[k]?r.pay[k].t:0)]),
+  ...(r.pay['Not recorded']?[[`  Not recorded x ${r.pay['Not recorded'].n}`,money(r.pay['Not recorded'].t)]]:[])]],
+ ['BY CATEGORY',Object.entries(r.cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,money(v)])],
+ ['TOP ITEMS',Object.entries(r.top).sort((a,b)=>b[1].t-a[1].t).slice(0,15).map(([k,v])=>[v.q+' x '+k,money(v.t)])],
+ ['BY SERVER',Object.entries(r.servers).sort((a,b)=>b[1]-a[1]).map(([k,v])=>[k,money(v)])]]}
+function blocksHtml(head,blocks){return `<div class="card sq"><h3>${esc(head[0])}</h3>${head.slice(1).map(h=>`<p class="sub">${esc(h)}</p>`).join('')}
+ ${blocks.map(([t,rows])=>`<div class="sh">${esc(t)}</div><div class="kv">${rows.length?rows.map(([k,v,bd])=>kv(k.trim(),v,(bd?'b ':'')+(k.startsWith('  ')?'ind':''))).join(''):'<div style="color:var(--mute)">—</div><div></div>'}</div>`).join('')}</div>`}
+function blocksRows(head,blocks){const R=cfg.rcols||48,P=(a,b)=>pad(a,b,R),L={t:'-'.repeat(R)};
+ const rows=[{t:head[0],big:1,b:1}];head.slice(1).forEach(h=>rows.push({t:h}));
+ blocks.forEach(([t,rs])=>{rows.push(L,{t,b:1},L);(rs.length?rs:[['-','']]).forEach(([k,v,bd])=>rows.push({t:P(k.slice(0,R-v.length-1),v),b:bd?1:0}))});return rows}
+function runReport(from,to,title){const sales=load('maro.sales',[]).filter(x=>x.closed>=from&&x.closed<to);const r=salesSum(sales);
+ const head=[title,'Reported on '+fDT(Date.now()),fDT(from)+' -',fDT(Math.min(to,Date.now()))];
+ const lab=laborSum(from,to);
+ const blocks=[['SUMMARY',[['Checks closed',String(r.checks)],['Average check',money(r.checks?r.total/r.checks:0)],['Food sales',money(r.food)],['Drink sales',money(r.drink)]]],...salesBlocks(r).slice(0,2),
+  ['LABOR',[['Labor hours',lab.hrs.toFixed(2)+' ('+hfmt(lab.hrs)+')'],...lab.rows.map(([n,h,c])=>['  '+n+' '+h.toFixed(2)+'h',c==null?'no rate':money(c)]),['Total labor cost',money(lab.cost),1],['Labor % of net sales',r.net?(lab.cost/r.net*100).toFixed(1)+'%':'—']]],
+  ...salesBlocks(r).slice(2)];
+ lastRep={head,blocks};
+ $('rOut').innerHTML=blocksHtml(head,blocks)+(r.checks?'':'<p style="color:var(--mute)">No closed checks in this period yet. Sales are recorded when a table is closed.</p>')+'<button class="big" id="rPrint" style="margin-top:14px;min-height:64px;font-size:20px">Print report</button>';
+ $('rPrint').onclick=async()=>{try{await printRows(blocksRows(lastRep.head,lastRep.blocks),'receipt');toast('Report printed ✓')}catch(e){fail(e)}}}
+function laborSum(from,to){const es=load('maro.emps',[]),ps=load('maro.punches',[]).filter(x=>x.in>=from&&x.in<to);const by={};
+ ps.forEach(x=>{const h=shiftHrs(x.out?x:Object.assign({},x,{out:Math.min(Date.now(),to)}));by[x.emp]=(by[x.emp]||0)+h});
+ let hrs=0,cost=0;const rows=Object.entries(by).map(([id,h])=>{const e=es.find(y=>y.id===id)||{name:'Unknown'};hrs+=h;const c=e.rate?h*e.rate:null;if(c)cost+=c;return[e.name,h,c]}).sort((a,b)=>b[1]-a[1]);
+ return{hrs,cost,rows}}
+function shiftReport(s,emp){const end=s.out||Date.now();
+ const sales=load('maro.sales',[]).filter(x=>x.closed>=s.in&&x.closed<=end&&x.server&&x.server.trim().toLowerCase()===emp.name.trim().toLowerCase());const r=salesSum(sales);
+ const head=[emp.name+"'s shift",'Reported on '+fDT(Date.now()),fDT(s.in)+' -',s.out?fDT(s.out):'Still clocked in'];
+ const cashSales=r.pay.Cash?r.pay.Cash.t:0,ncTips=sales.filter(x=>x.payment&&x.payment!=='Cash').reduce((a,x)=>a+(x.tip||0),0);
+ return {head,blocks:[['SHIFT DETAILS',[['Clocked in',fDT(s.in)],['Clocked out',s.out?fDT(s.out):'Still clocked in'],['Checks closed',String(r.checks)],['Total paid hours',hfmt(shiftHrs(s.out?s:Object.assign({},s,{out:Date.now()})))]]],
+  ['TIP DETAILS',[['Cash sales',money(cashSales)],['Non-cash tips',money(ncTips)]]],...salesBlocks(r).slice(0,2)]}}
 $('rToday').onclick=()=>{const d=dayStart(Date.now());runReport(d,addDays(d,1),'Daily report')};
 $('pRep').querySelector('.rng').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=Date.now(),d=dayStart(t),r=b.dataset.r;const D=new Date(d);
  if(r==='yday')runReport(addDays(d,-1),d,'Daily report');
@@ -762,15 +783,18 @@ function tsWeek(n){const base=tsRange&&n?tsRange[0]:weekStart(Date.now());const 
 function tsRun(){if(!$('tFrom').value||!$('tTo').value)return;tsRange=[fromDateIn($('tFrom').value),addDays(fromDateIn($('tTo').value),1)];
  const es=load('maro.emps',[]),ps=load('maro.punches',[]).filter(s=>s.in>=tsRange[0]&&s.in<tsRange[1]);
  const list=es.filter(e=>e.active!==false||ps.some(s=>s.emp===e.id));
- $('tOut').innerHTML=list.length?list.map(e=>{const mine=ps.filter(s=>s.emp===e.id).sort((a,b)=>a.in-b.in);const tot=mine.reduce((a,s)=>a+shiftHrs(s),0);
+ const lab=laborSum(tsRange[0],tsRange[1]);
+ $('tOut').innerHTML=(list.length?`<div class="card"><h3>All employees</h3><div class="kv">${kv('Total labor hours',lab.hrs.toFixed(2)+'  ('+hfmt(lab.hrs)+')','tt')}${kv('Total labor cost',money(lab.cost),'tt')}${lab.rows.some(r=>r[2]==null)?kv('Missing hourly rate',lab.rows.filter(r=>r[2]==null).map(r=>r[0]).join(', ')):''}</div></div>`:'')+(list.length?list.map(e=>{const mine=ps.filter(s=>s.emp===e.id).sort((a,b)=>a.in-b.in);const tot=mine.reduce((a,s)=>a+shiftHrs(s),0);
   return `<div class="card"><h3>${esc(e.name)}${e.active===false?' (removed)':''}</h3>
   <table class="ts"><thead><tr><th>Day</th><th>In</th><th>Out</th><th class="r">Break</th><th class="r">Hours</th><th></th></tr></thead><tbody>
-  ${mine.map(s=>`<tr><td>${esc(fD(s.in))}</td><td>${esc(fT(s.in))}</td><td class="${s.out?'':'miss'}">${s.out?esc(fT(s.out))+(dayStart(s.out)!==dayStart(s.in)?' ('+esc(fD(s.out))+')':''):'Missing'}</td><td class="r">${Math.round(breakMs(s)/60000)}m</td><td class="r">${s.out?shiftHrs(s).toFixed(2):'—'}</td><td class="r"><button data-s="${esc(s.id)}">Edit</button></td></tr>`).join('')||'<tr><td colspan="6" style="color:var(--mute)">No shifts</td></tr>'}
+  ${mine.map(s=>`<tr><td>${esc(fD(s.in))}</td><td>${esc(fT(s.in))}</td><td class="${s.out?'':'miss'}">${s.out?esc(fT(s.out))+(dayStart(s.out)!==dayStart(s.in)?' ('+esc(fD(s.out))+')':''):'Missing'}</td><td class="r">${Math.round(breakMs(s)/60000)}m</td><td class="r">${s.out?shiftHrs(s).toFixed(2):'—'}</td><td class="r"><button data-s="${esc(s.id)}">Edit</button> <button data-sr="${esc(s.id)}">Report</button></td></tr>`).join('')||'<tr><td colspan="6" style="color:var(--mute)">No shifts</td></tr>'}
   </tbody></table>
   <div class="kv" style="margin-top:10px">${kv('Total hours',tot.toFixed(2)+'  ('+hfmt(tot)+')','tt')}${e.rate?kv('Rate',money(e.rate)+'/hr')+kv('Gross pay',money(tot*e.rate),'tt'):''}</div>
-  <button data-add="${esc(e.id)}" style="margin-top:10px;background:var(--card);padding:0 14px">+ Add shift</button></div>`}).join(''):'<p style="color:var(--mute)">No employees yet. Add them in the Employees tab.</p>'}
+  <button data-add="${esc(e.id)}" style="margin-top:10px;background:var(--card);padding:0 14px">+ Add shift</button></div>`}).join(''):'<p style="color:var(--mute)">No employees yet. Add them in the Employees tab.</p>')}
 $('pTs').querySelector('.rng').onclick=e=>{const b=e.target.closest('button');if(!b||!b.dataset.w)return;b.dataset.w==='run'?tsRun():tsWeek(+b.dataset.w)};
-$('tOut').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+$('tOut').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.sr){const s=load('maro.punches',[]).find(x=>x.id===b.dataset.sr);const emp=load('maro.emps',[]).find(x=>x.id===s.emp);const sr=shiftReport(s,emp);
+  $('rOut').innerHTML='';try{await printRows(blocksRows(sr.head,sr.blocks),'receipt');toast('Shift report printed ✓')}catch(er){fail(er)}return}
  if(b.dataset.s){const s=load('maro.punches',[]).find(x=>x.id===b.dataset.s);shEdit=s;shEmp=s.emp;$('shTitle').textContent='Edit shift';$('shIn').value=toDTIn(s.in);$('shOut').value=toDTIn(s.out);$('shBrk').value=Math.round(breakMs(s)/60000);$('shDel').style.display='';$('mShift').classList.add('on')}
  if(b.dataset.add){shEdit=null;shEmp=b.dataset.add;$('shTitle').textContent='Add shift';const d=tsRange?tsRange[0]:dayStart(Date.now());$('shIn').value=toDTIn(d+12*3600000);$('shOut').value=toDTIn(d+20*3600000);$('shBrk').value=0;$('shDel').style.display='none';$('mShift').classList.add('on')}};
 $('shCancel').onclick=()=>$('mShift').classList.remove('on');
@@ -787,6 +811,7 @@ $('tPrint').onclick=async()=>{if(!tsRange)tsRun();const R=cfg.rcols||48,P=(a,b)=
   rows.push(L,{t:e.name.toUpperCase(),b:1});
   mine.forEach(s=>rows.push({t:P(`${fD(s.in)}  ${fT(s.in)} - ${s.out?fT(s.out):'MISSING'}`,s.out?shiftHrs(s).toFixed(2)+'h':'--')}));
   rows.push({t:P('Total hours',tot.toFixed(2)),b:1});if(e.rate)rows.push({t:P(`Pay @ ${money(e.rate)}/hr`,money(tot*e.rate)),b:1})});
+ const lab=laborSum(tsRange[0],tsRange[1]);rows.push(L,{t:P('TOTAL LABOR HOURS',lab.hrs.toFixed(2)),b:1},{t:P('TOTAL LABOR COST',money(lab.cost)),b:1});
  try{await printRows(rows,'receipt');toast('Timesheets printed ✓')}catch(e){fail(e)}};
 
 renderCats();renderGrid();renderTicket();drawDots();view('lock');
