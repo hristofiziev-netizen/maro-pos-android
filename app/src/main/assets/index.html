@@ -67,7 +67,7 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 14px}
 .acts button{font-weight:700;padding:12px}
 .send{background:var(--ember);color:#fff;grid-column:1/-1;font-size:18px;min-height:56px}
-.bill{background:#1a1816;color:#fff}.clr{background:#ece5d9}
+.bill{background:#1a1816;color:#fff}.vchk{grid-column:1/-1;background:none;border:2px solid #d9472b!important;color:#b23a22;min-height:44px}.clr{background:#ece5d9}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
 .modal.on{display:flex}
 .box{background:var(--panel);border-radius:16px;padding:18px;width:min(520px,100%);max-height:90vh;overflow-y:auto}
@@ -202,6 +202,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
       <button class="send" id="send">Send to kitchen</button>
       <button class="bill" id="billBtn">Print check</button>
       <button class="clr" id="close">Close table</button>
+      <button class="vchk" id="voidChk">Void entire check</button>
     </div>
   </aside>
 </div>
@@ -482,10 +483,7 @@ $('oAdd').onclick=()=>{const n=$('oName').value.trim(),pr=parseFloat($('oPrice')
  $('mOpen').classList.remove('on');persist();renderTicket()};
 $('lines').addEventListener('click',async e=>{const d=e.target.closest('.del');if(!d)return;e.stopImmediatePropagation();
  const i=+d.dataset.del,l=cur.lines[i];
- if(!await ask('Void '+l.name+'?',l.sent?(l.bar?'This drink was already rung in. It will be removed from the check.':'This item was already sent. A VOID ticket will print in the kitchen.'):'This removes it from the order.'))return;
- if(l.sent&&!l.bar){const half=Math.floor(W()/2);const rows=[{t:pad(now(),''),},{t:'*** VOID ***',big:1,b:1,c:1,red:1},{t:cur.type==='To go'?'TO GO':'TABLE '+cur.table,big:1,b:1,c:1},{t:'-'.repeat(W())}];
-  wrap(`${l.qty} x ${l.name}`,half).forEach(t=>rows.push({t,big:1,b:1,red:1}));
-  try{await printRows(rows)}catch(er){fail(er)}}
+ if(!await ask('Void '+l.name+'?','This removes it from the check.'))return;
  cur.voids=cur.voids||[];cur.voids.push({name:l.name,qty:l.qty,total:lineTotal(l),sent:!!l.sent,ts:Date.now()});
  cur.lines.splice(i,1);persist();renderTicket();toast('Item voided')},true);
 $('lines').onclick=e=>{const tp=e.target.closest('.tap');if(tp&&!e.target.closest('button')){const l=cur.lines[+tp.dataset.e];
@@ -590,6 +588,13 @@ $('billBtn').onclick=async()=>{
   {t:P('Tip','____________')},{t:''},{t:P('Total','____________')},{t:''},{t:''},{t:P('Signature','____________________')},{t:''},{t:'Thank you!',b:1,c:1},{t:'www.marowoodgrill.com',c:1});
  try{await printRows(rows,'receipt');toast('Check printed ✓')}catch(e){fail(e)}
 };
+$('voidChk').onclick=async()=>{
+ if(!cur.lines.length){toast('Nothing to void');return}
+ if(!await ask('Void the entire check?','All '+cur.lines.length+' item(s) for '+(cur.type==='To go'?'this to-go order':'table '+cur.table)+' will be voided and the table cleared.'))return;
+ cur.voids=(cur.voids||[]).concat(cur.lines.map(l=>({name:l.name,qty:l.qty,total:lineTotal(l),sent:!!l.sent,ts:Date.now()})));
+ const sales=load('maro.sales',[]);sales.push({id:cur.id,opened:cur.opened,closed:Date.now(),table:cur.table,type:cur.type,guests:0,server:cur.server,voidedCheck:true,
+  lines:[],sub:0,svc:0,tax:0,grand:0,voids:cur.voids});save('maro.sales',sales);
+ delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Check voided');showFloor()};
 $('close').onclick=async()=>{
  if(cur.lines.some(l=>!l.sent)&&!await ask('Unsent items','Some items were never sent to the kitchen. Close the table anyway?'))return;
  if(!await ask('Close table '+(cur.table||''),'This removes the order from open tables.'))return;
@@ -721,7 +726,8 @@ $('atabs').onclick=e=>{const b=e.target.closest('button');if(b)aTab(b.dataset.t)
 const kv=(k,v,c='')=>`<div class="${c}">${esc(k)}</div><div class="r ${c}">${esc(v)}</div>`;
 let lastRep=null;
 const fDT=ts=>{const d=new Date(ts);return `${DN[d.getDay()]}, ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getDate()}, ${fT(ts)}`};
-function salesSum(sales){const r={voidN:0,voidT:0,checks:sales.length,covers:0,items:0,svc:0,returns:0,disc:0,tax:0,tips:0,gift:0,refunds:0,food:0,drink:0,cats:{},top:{},servers:{},pay:{}};
+function salesSum(all){const sales=all.filter(x=>!x.voidedCheck);const r={vChecks:all.length-sales.length,voidN:0,voidT:0,checks:sales.length,covers:0,items:0,svc:0,returns:0,disc:0,tax:0,tips:0,gift:0,refunds:0,food:0,drink:0,cats:{},top:{},servers:{},pay:{}};
+  all.filter(x=>x.voidedCheck).forEach(x=>(x.voids||[]).forEach(v=>{r.voidN+=v.qty;r.voidT+=v.total}));
  sales.forEach(x=>{r.covers+=+x.guests||0;r.items+=x.sub;r.svc+=x.svc;r.tax+=x.tax;r.tips+=x.tip||0;r.disc+=x.disc||0;
   (x.voids||[]).forEach(v=>{r.voidN+=v.qty;r.voidT+=v.total});
   const sv=x.server||'No server';r.servers[sv]=(r.servers[sv]||0)+x.sub;
@@ -745,7 +751,7 @@ function blocksRows(head,blocks){const R=cfg.rcols||48,P=(a,b)=>pad(a,b,R),L={t:
 function runReport(from,to,title){const sales=load('maro.sales',[]).filter(x=>x.closed>=from&&x.closed<to);const r=salesSum(sales);
  const head=[title,'Reported on '+fDT(Date.now()),fDT(from)+' -',fDT(Math.min(to,Date.now()))];
  const lab=laborSum(from,to);
- const blocks=[['SUMMARY',[['Checks closed',String(r.checks)],['Average check',money(r.checks?r.total/r.checks:0)],['Food sales',money(r.food)],['Drink sales',money(r.drink)],['Voided items',r.voidN+' ('+money(r.voidT)+')']]],...salesBlocks(r).slice(0,2),
+ const blocks=[['SUMMARY',[['Checks closed',String(r.checks)],['Average check',money(r.checks?r.total/r.checks:0)],['Food sales',money(r.food)],['Drink sales',money(r.drink)],['Voided items',r.voidN+' ('+money(r.voidT)+')'],['Voided checks',String(r.vChecks)]]],...salesBlocks(r).slice(0,2),
   ['LABOR',[['Labor hours',lab.hrs.toFixed(2)+' ('+hfmt(lab.hrs)+')'],...lab.rows.map(([n,h,c])=>['  '+n+' '+h.toFixed(2)+'h',c==null?'no rate':money(c)]),['Total labor cost',money(lab.cost),1],['Labor % of net sales',r.net?(lab.cost/r.net*100).toFixed(1)+'%':'—']]],
   ...salesBlocks(r).slice(2)];
  lastRep={head,blocks};
