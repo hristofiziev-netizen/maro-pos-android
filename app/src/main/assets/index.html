@@ -166,7 +166,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.6</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.7</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -178,7 +178,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <button class="pill" id="cDone" style="margin-top:20px">Done</button>
 </div>
 <div id="admin">
-  <div class="fbar"><h2>Manager</h2><button class="pill" id="openSet">Settings</button><button class="pill" id="adLock">Lock</button></div>
+  <div class="fbar"><h2>Manager</h2><button class="pill" id="adShare">Share app</button><button class="pill" id="openSet">Settings</button><button class="pill" id="adLock">Lock</button></div>
   <div class="atabs" id="atabs"><button data-t="rep" class="on">Reports</button><button data-t="ts">Timesheets</button><button data-t="emp">Employees</button></div>
   <div class="apane" id="pRep">
     <button class="big" id="rToday">Run today's report</button>
@@ -706,7 +706,7 @@ $('testR').onclick=async()=>{cfg.rip=$('rip').value.trim()||cfg.rip;
  try{await printRows([{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:'Receipt printer test OK',c:1},{t:'1234567890'.repeat(5).slice(0,cfg.rcols||48)},{t:now(),c:1}],'receipt');toast('Receipt test sent ✓')}catch(e){fail(e)}};
 /* ---------- PIN lock + floor plan ---------- */
 const APP_URL='https://github.com/hristofiziev-netizen/maro-pos-android/releases/latest/download/MaroPOS.apk';
-$('shareApp').onclick=async()=>{const txt='Maro POS app (Android): '+APP_URL;
+$('shareApp').onclick=$('adShare').onclick=async()=>{const txt='Download the Maro POS app (Android): '+APP_URL;
  if(window.AndroidShare){window.AndroidShare.share(txt);return}
  try{if(navigator.share){await navigator.share({title:'Maro POS',text:txt});return}}catch(e){}
  try{await navigator.clipboard.writeText(APP_URL);toast('Download link copied')}catch(e){toast(APP_URL,6000)}};
