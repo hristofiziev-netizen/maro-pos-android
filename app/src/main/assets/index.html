@@ -188,7 +188,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.9</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.10</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1032,11 +1032,21 @@ function runReport(from,to,title){const sales=load('maro.sales',[]).filter(x=>x.
  const lab=laborSum(from,to);
  const blocks=[['SUMMARY',[['Checks closed',String(r.checks)],['Average check',money(avg)],['Food sales',money(r.food)],['Drink sales',money(r.drink)],['Voided items',r.voidN+' ('+money(r.voidT)+')'],['Voided checks',String(r.vChecks)]]],...salesBlocks(r).slice(0,4),
   ['LABOR',[['Labor hours',lab.hrs.toFixed(2)+' ('+hfmt(lab.hrs)+')'],...lab.rows.map(([n,h,c])=>['  '+n+' '+h.toFixed(2)+'h',c==null?'no rate':money(c)]),['Total labor cost',money(lab.cost),1],['Labor % of net sales',r.net?(lab.cost/r.net*100).toFixed(1)+'%':'—']]],
+  ['EMPLOYEE HOURS',empHours(from,to)],
   ...salesBlocks(r).slice(4)];
  lastRep={head,blocks};
  lastRep.boxes=[['Total sales',money(r.net)],['Tips',money(r.tips)],['Covers',String(r.covers)],['Check average',money(avg)]];
  $('rOut').innerHTML=`<div class="boxes">${lastRep.boxes.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>`+blocksHtml(head,blocks)+(r.checks?'':'<p style="color:var(--mute)">No closed checks in this period yet. Sales are recorded when a table is closed.</p>')+'<button class="big" id="rPrint" style="margin-top:14px;min-height:64px;font-size:20px">Print report</button>';
  $('rPrint').onclick=async()=>{const rr=blocksRows(lastRep.head,lastRep.blocks);const R=cfg.rcols||48;const bx=[{t:'='.repeat(R)}];lastRep.boxes.forEach(([k,v])=>bx.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1}));bx.push({t:'='.repeat(R)});rr.splice(1+3,0,...bx);try{await printRows(rr,'receipt');toast('Report printed ✓')}catch(e){fail(e)}}}
+function empHours(from,to){const es=load('maro.emps',[]),ps=load('maro.punches',[]).filter(x=>x.in>=from&&x.in<to);const rows=[];let all=0;
+ const ids=[...new Set([...es.map(e=>e.id),...ps.map(x=>x.emp)])];
+ ids.forEach(id=>{const e=es.find(y=>y.id===id)||{name:'Unknown'};const mine=ps.filter(x=>x.emp===id).sort((a,b)=>a.in-b.in);
+  const hs=mine.map(x=>x.out?shiftHrs(x):shiftHrs(Object.assign({},x,{out:Math.min(Date.now(),to)})));const tot=hs.reduce((a,h)=>a+h,0);all+=tot;
+  rows.push([e.name,tot.toFixed(2)+'h',1]);
+  if(!mine.length)rows.push(['  No shifts','']);
+  mine.forEach((x,k)=>rows.push([`  ${fD(x.in)} ${fT(x.in)}-${x.out?fT(x.out):'on clock'}`,hs[k].toFixed(2)+'h']));
+  if(mine.length)rows.push(['  Total hours',tot.toFixed(2)+'h ('+hfmt(tot)+')'+(e.rate?' · '+money(tot*e.rate):''),1])});
+ rows.push(['ALL EMPLOYEES',all.toFixed(2)+'h ('+hfmt(all)+')',1]);return rows}
 function laborSum(from,to){const es=load('maro.emps',[]),ps=load('maro.punches',[]).filter(x=>x.in>=from&&x.in<to);const by={};
  ps.forEach(x=>{const h=shiftHrs(x.out?x:Object.assign({},x,{out:Math.min(Date.now(),to)}));by[x.emp]=(by[x.emp]||0)+h});
  let hrs=0,cost=0;const rows=Object.entries(by).map(([id,h])=>{const e=es.find(y=>y.id===id)||{name:'Unknown'};hrs+=h;const c=e.rate?h*e.rate:null;if(c)cost+=c;return[e.name,h,c]}).sort((a,b)=>b[1]-a[1]);
