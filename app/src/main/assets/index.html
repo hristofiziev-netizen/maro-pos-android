@@ -1240,6 +1240,13 @@ $('cContacts').onclick=()=>{const c=load('maro.contacts',[]).sort((a,b)=>b.last-
  $('kShare').onclick=async()=>{const txt='type,contact,first used,last used,visits\n'+c.map(x=>[x.kind==='email'?'email':'phone',x.to,fD(x.first),fD(x.last),x.n].join(',')).join('\n');
   if(window.AndroidShare){AndroidShare.share(txt);return}try{await navigator.clipboard.writeText(txt);toast('List copied')}catch(e){toast('Could not share')}}};
 
+/* one-time staff import (Dec 2026) — added only once, never re-added if later deleted */
+(()=>{if(load('maro.seed.staff1',false))return;const es=load('maro.emps',[]);
+ [['Humberto Molohoa Asension','9610','(949) 662-9610',18],['Miguel Guevara','0555','(949) 738-0555',24],['Angel Ramos','7305','(949) 630-7305',20]].forEach(([name,pin,phone,rate],k)=>{
+  if(es.some(x=>x.name.toLowerCase()===name.toLowerCase()||x.pin===pin))return;
+  es.push({id:'st'+k+Date.now().toString(36),name,pin,phone,role:'',rate,email:'',active:true})});
+ save('maro.emps',es);save('maro.seed.staff1',true)})();
+
 $('ePins').onclick=()=>{$('pPos').value=pins.pos;$('pAdm').value=pins.admin;$('mPins').classList.add('on')};
 $('pCancel').onclick=()=>$('mPins').classList.remove('on');
 $('pSave').onclick=async()=>{const pos=$('pPos').value.trim(),adm=$('pAdm').value.trim();
