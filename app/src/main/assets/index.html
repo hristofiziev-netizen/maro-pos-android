@@ -1031,7 +1031,7 @@ function runReport(from,to,title){const sales=load('maro.sales',[]).filter(x=>x.
  const head=[title,'Reported on '+fDT(Date.now()),fDT(from)+' -',fDT(Math.min(to,Date.now()))];
  const lab=laborSum(from,to);
  const blocks=[['SUMMARY',[['Checks closed',String(r.checks)],['Average check',money(avg)],['Food sales',money(r.food)],['Drink sales',money(r.drink)],['Voided items',r.voidN+' ('+money(r.voidT)+')'],['Voided checks',String(r.vChecks)]]],...salesBlocks(r).slice(0,4),
-  ['LABOR',[['Labor hours',lab.hrs.toFixed(2)+' ('+hfmt(lab.hrs)+')'],...lab.rows.map(([n,h,c])=>['  '+n+' '+h.toFixed(2)+'h',c==null?'no rate':money(c)]),['Total labor cost',money(lab.cost),1],['Labor % of net sales',r.net?(lab.cost/r.net*100).toFixed(1)+'%':'—']]],
+  ['LABOR',[['Labor hours',lab.hrs.toFixed(2)+' ('+hfmt(lab.hrs)+')'],...lab.rows.map(([n,h,c])=>['  '+n+' '+h.toFixed(2)+'h',c==null?'no rate':money(c)]),['Total labor cost',money(lab.cost),1],['Labor % of net sales',r.net?(lab.cost/r.net*100).toFixed(1)+'%':'n/a']]],
   ['EMPLOYEE HOURS',empHours(from,to)],
   ...salesBlocks(r).slice(4)];
  lastRep={head,blocks};
@@ -1256,6 +1256,13 @@ $('cContacts').onclick=()=>{const c=load('maro.contacts',[]).sort((a,b)=>b.last-
   if(es.some(x=>x.name.toLowerCase()===name.toLowerCase()||x.pin===pin))return;
   es.push({id:'st'+k+Date.now().toString(36),name,pin,phone,role:'',rate,email:'',active:true})});
  save('maro.emps',es);save('maro.seed.staff1',true)})();
+
+/* TEST shifts for Wed Dec 9 2026 (ids start with "test-"), added once */
+(()=>{if(load('maro.seed.testhrs1',false))return;const es=load('maro.emps',[]),ps=load('maro.punches',[]);
+ const at=(h,m)=>+new Date(2026,11,9,h,m,0,0);
+ [['Humberto Molohoa Asension',[11,0],[14,12]],['Miguel Guevara',[12,30],[16,47]],['Angel Ramos',[13,0],[18,15]]].forEach(([n,a,b],k)=>{
+  const e=es.find(x=>x.name===n);if(!e||ps.some(x=>x.id==='test-'+k))return;ps.push({id:'test-'+k,emp:e.id,in:at(...a),out:at(...b),breaks:[]})});
+ save('maro.punches',ps);save('maro.seed.testhrs1',true)})();
 
 $('ePins').onclick=()=>{$('pPos').value=pins.pos;$('pAdm').value=pins.admin;$('mPins').classList.add('on')};
 $('pCancel').onclick=()=>$('mPins').classList.remove('on');
