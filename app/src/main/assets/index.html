@@ -127,6 +127,17 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .cbreak{background:none;color:var(--mute);text-decoration:underline;font-size:15px}
 #admin{min-height:100vh}
 .atabs{display:flex;gap:8px;padding:10px 14px;background:var(--panel);overflow-x:auto}.atabs button{flex:none;background:var(--card);padding:0 18px;font-weight:700}.atabs button.on{background:var(--ember);color:#fff}
+.clist{display:flex;flex-direction:column;gap:6px}
+.crow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;background:var(--card);padding:12px 14px;border-radius:12px;min-height:58px}
+.crow b{font-size:17px}.crow .amt2{font-weight:800;font-size:17px;text-align:right}.crow small{color:var(--mute);font-size:13px}
+.crow .tag{display:inline-block;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;margin-left:6px;background:#5a2a24;color:#ffb3a7;vertical-align:2px}
+.crow .tag.g{background:#244a33;color:#a7e0bd}
+.cday{margin:12px 0 2px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.rng button.on{background:var(--ember);color:#fff}
+.wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ckv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 0}.ckv .b{font-weight:800}
+.cpay{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:8px 12px;margin:6px 0}.cpay span{flex:1}
+.cact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}.cact button,.cpay button{min-height:56px;background:#3a3633;font-weight:700;padding:0 14px}.cpay button{min-height:44px}#iDel{background:#3a3633}
 .apane{padding:16px;max-width:1000px;margin:0 auto}
 .big{width:100%;min-height:96px;font-size:24px;font-weight:800;background:var(--ember);color:#fff;border-radius:16px}
 .rng{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:end}.rng button{background:var(--card);padding:0 16px;font-weight:700}
@@ -166,7 +177,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.7</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.8</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -179,7 +190,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 </div>
 <div id="admin">
   <div class="fbar"><h2>Manager</h2><button class="pill" id="adShare">Share app</button><button class="pill" id="openSet">Settings</button><button class="pill" id="adLock">Lock</button></div>
-  <div class="atabs" id="atabs"><button data-t="rep" class="on">Reports</button><button data-t="ts">Timesheets</button><button data-t="emp">Employees</button></div>
+  <div class="atabs" id="atabs"><button data-t="rep" class="on">Reports</button><button data-t="ts">Timesheets</button><button data-t="emp">Employees</button><button data-t="chk">Checks</button><button data-t="menu">Menu</button></div>
   <div class="apane" id="pRep">
     <button class="big" id="rToday">Run today's report</button>
     <div class="rng"><button data-r="yday">Yesterday</button><button data-r="week">This week</button><button data-r="lweek">Last week</button><button data-r="month">This month</button><button data-r="year">This year</button>
@@ -195,6 +206,18 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
     <button class="big" id="eAdd" style="min-height:64px;font-size:20px">+ Add employee</button>
     <button class="big" id="ePins" style="min-height:56px;font-size:17px;background:var(--card);margin-top:8px">Change POS & manager PINs</button>
     <div class="card" id="eList"></div>
+  </div>
+  <div class="apane" id="pChk" hidden>
+    <input id="cSearch" type="search" placeholder="Search: amount, last 4 of card, table, item, server…" autocomplete="off">
+    <div class="rng" id="cRng" style="margin-top:10px"><button data-r="today" class="on">Today</button><button data-r="yday">Yesterday</button><button data-r="7">Last 7 days</button><button data-r="30">Last 30 days</button><button data-r="all">All</button></div>
+    <div id="cInfo" style="color:var(--mute);font-size:14px;margin:10px 0 4px"></div>
+    <div class="clist" id="cList"></div>
+  </div>
+  <div class="apane" id="pMenu" hidden>
+    <input id="mSearch" type="search" placeholder="Search menu items…" autocomplete="off">
+    <div class="row" style="margin:10px 0;gap:8px"><select id="mCatF" style="flex:1"></select><button class="pri" id="mNew" style="min-height:48px;padding:0 18px">+ New item</button></div>
+    <div class="clist" id="mList"></div>
+    <button class="cbreak" id="mReset" style="margin-top:18px">Reset menu to original</button>
   </div>
 </div>
 <div id="floor">
@@ -277,6 +300,20 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <label for="pAdm">Manager PIN (4–8 digits, entered then OK)</label><input id="pAdm" inputmode="numeric" maxlength="8" autocomplete="off">
   <div class="row"><button id="pCancel">Cancel</button><button class="pri" id="pSave">Save PINs</button></div>
 </div></div>
+<div class="modal" id="mIEd"><div class="box" style="max-height:92vh;overflow:auto">
+  <h2 id="iTitle">Edit item</h2>
+  <label for="iName">Name</label><input id="iName" autocomplete="off">
+  <label for="iCat">Category</label><select id="iCat"></select>
+  <div id="iSecW"><label for="iSec">Section</label><select id="iSec"></select></div>
+  <div id="iPriceW"><label for="iPrice">Price ($) — leave blank to ask for the price when ordering</label><input id="iPrice" type="number" inputmode="decimal" step="0.01"></div>
+  <div id="iWineW" class="wgrid"><div><label for="iG">Glass $</label><input id="iG" type="number" inputmode="decimal" step="0.01"></div><div><label for="iB">Bottle $</label><input id="iB" type="number" inputmode="decimal" step="0.01"></div><div><label for="iT">To-go $</label><input id="iT" type="number" inputmode="decimal" step="0.01"></div></div>
+  <small id="iWineH" style="color:var(--mute)">Leave a price blank if that size isn't offered.</small>
+  <div id="iOptW"><label for="iOpts">Size / option choices — one per line, name then price (e.g. "8oz 169"). Leave empty for none.</label><textarea id="iOpts" rows="2"></textarea></div>
+  <div class="pitems" id="iFlags"><label><input type="checkbox" id="iTemp"> Ask for temperature</label><label><input type="checkbox" id="iAdd"> Offer add-ons (lobster, shrimp, crab)</label><label><input type="checkbox" id="iTruf"> Truffle option</label></div>
+  <label for="iIng">Ingredients (for No / Sub / Extra) — separate with commas</label><textarea id="iIng" rows="3"></textarea>
+  <div class="row" style="flex-wrap:wrap;margin-top:12px"><button id="iDel" style="color:#ff8a7a">Delete item</button><span style="flex:1"></span><button id="iCancel">Cancel</button><button class="pri" id="iSave">Save</button></div>
+</div></div>
+<div class="modal" id="mChk"><div class="box" id="chkBox" style="max-height:92vh;overflow:auto"></div></div>
 <div class="modal" id="mAsk"><div class="box">
   <h2 id="askT"></h2><p id="askP"></p>
   <div class="row"><button id="askNo">Cancel</button><button class="pri" id="askYes">Yes</button></div>
@@ -346,7 +383,7 @@ const TEMP=['Rare','Med rare','Medium','Med well','Well done'];
 const ST={temp:true,addons:true}, T={temp:true};
 /* wine: glass / bottle / to-go bottle (0 = not offered) */
 const WN=(n,g,b,t)=>{const z=[];if(g)z.push(['Glass',g]);if(b)z.push(['Bottle',b]);if(t)z.push(['To-go bottle',t]);return[n,(g||b),{sizes:z,wine:true}]};
-const MENU=[
+const MENU_DEFAULT=[
  {c:'Appetizers',bg:'#c62828',items:[['Chicken Empanada',6],['Beef Empanada',6],['Spinach Empanada',6],['Mushroom Empanada',6],
   ['Edamame',13,{truffle:true}],['Shishito Peppers',17],['Artichoke',16],['Sweet Mini Peppers',15],['Zucchini',14],['Green Beans',15],
   ['Okra',16],['Grilled Fennel',16],['Grilled Sausage',24],['Gnocchi',24],['Beef Carpaccio',25],['Soup',15],
@@ -390,7 +427,7 @@ const MENU=[
 ];
 const ALLERGENS=['Shellfish','Fish','Tree nuts','Peanuts','Gluten','Dairy','Eggs','Soy','Sesame','Garlic'];
 const SC=['Chimichurri','Roasted vegetables','Potatoes'];
-const ING={
+const ING_DEFAULT={
  'Grilled Sausage':['Sausage','Bell peppers','Spanish onions'],
  'Gnocchi':['Mushrooms','Vodka cream sauce','Parmesan'],
  'Beef Carpaccio':['Celery','Parmesan','Lemon dressing'],
@@ -440,6 +477,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const money=n=>'$'+n.toFixed(2);
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const _mm=load('maro.menu',null);
+const MENU=_mm&&_mm.menu||JSON.parse(JSON.stringify(MENU_DEFAULT)),ING=_mm&&_mm.ing||JSON.parse(JSON.stringify(ING_DEFAULT));
 
 let cfg=Object.assign({ip:'192.168.0.142',rip:'192.168.0.28',rcols:48,tax:7.75,svc:20,cols:40},load('maro.cfg',{}));
 let tabs=load('maro.tabs',{});
@@ -672,7 +711,7 @@ async function printBill(paid){
  if(t.disc)rows.push({t:P('Discount'+(cur.disc&&cur.disc.label?' ('+cur.disc.label+')':''),'-'+t.disc.toFixed(2))});
  if(t.svc)rows.push({t:P(`Service charge ${cfg.svc}%`,t.svc.toFixed(2))});
  rows.push({t:P(cur.taxExempt?'Sales tax (removed)':`Sales tax ${cfg.tax}%`,t.tax.toFixed(2))},{t:pad('TOTAL',money(t.grand),Math.floor(R/2)),big:1,b:1},{t:''});
- if(paid){(cur.payments||[]).forEach(p=>{rows.push({t:P(p.type+(p.ref?' '+p.ref:''),money(p.amount))});if(p.tip)rows.push({t:P('  Tip',money(p.tip))});if(p.change)rows.push({t:P('  Change',money(p.change))})});
+ if(paid){(cur.payments||[]).forEach(p=>{rows.push({t:P(p.type+(p.last4?' xxxx'+p.last4:'')+(p.ref?' '+p.ref:''),money(p.amount))});if(p.tip)rows.push({t:P('  Tip',money(p.tip))});if(p.change)rows.push({t:P('  Change',money(p.change))})});
   if(t.tips)rows.push({t:P('TOTAL WITH TIP',money(t.grand+t.tips)),b:1});rows.push({t:''},{t:'PAID - THANK YOU',b:1,c:1})}
  else rows.push({t:P('Tip','____________')},{t:''},{t:P('Total','____________')},{t:''},{t:''},{t:P('Signature','____________________')},{t:''},{t:'Thank you!',b:1,c:1});
  rows.push({t:'www.marowoodgrill.com',c:1});
@@ -691,7 +730,7 @@ $('close').onclick=async()=>{
  if(!await ask('Close table '+(cur.table||''),'This removes the order from open tables.'))return;
  if(cur.lines.length){const t=totals();const sales=load('maro.sales',[]);
   sales.push({id:cur.id,opened:cur.opened,closed:Date.now(),table:cur.table,type:cur.type,guests:cur.guests,server:cur.server,
-   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,qty:l.qty,total:lineTotal(l)})),sub:t.sub,svc:t.svc,tax:t.tax,grand:t.grand,voids:cur.voids||[]});
+   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,qty:l.qty,total:lineTotal(l)})),sub:t.sub,disc:t.disc,discLabel:cur.disc?cur.disc.label:'',svc:t.svc,tax:t.tax,grand:t.grand,tip:t.tips,payments:cur.payments||[],voids:cur.voids||[],reopened:!!cur.reopened,tab:JSON.parse(JSON.stringify(cur))});
   save('maro.sales',sales)}
  delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Table closed');showFloor()};
 
@@ -830,21 +869,23 @@ const NFC=`<div class="nfc"><svg width="64" height="64" viewBox="0 0 24 24" fill
 function tenderCard(amt,tip){$('tBox').classList.add('blackpay');
  $('tBox').innerHTML=`<h2>Card payment</h2><div class="amt">${money(amt+tip)}</div>${tip?`<div style="color:var(--mute)">${money(amt)} + tip ${money(tip)}</div>`:''}${NFC}
  <p>Ask the guest to tap, insert or swipe their card.</p><p style="color:var(--mute);font-size:13px">Until the card reader is connected to this app, run the card on your Square reader, then tap Approved.</p>
+ <input id="tL4" inputmode="numeric" maxlength="4" placeholder="Last 4 of card (optional)" autocomplete="off" style="max-width:260px;margin:6px auto;display:block;text-align:center">
  <div class="row" style="justify-content:center"><button id="tNo">Cancel</button><button class="pri" id="tOk" style="background:#3f9b63">Approved</button></div>
  <button class="cbreak" id="tMan" style="margin-top:6px">Manual entry</button>`;
- $('mTender').classList.add('on');$('tNo').onclick=closeTender;$('tOk').onclick=()=>afterCard(amt,tip,'');$('tMan').onclick=()=>manualCard(amt,tip)}
+ $('mTender').classList.add('on');$('tNo').onclick=closeTender;$('tOk').onclick=()=>afterCard(amt,tip,'',$('tL4').value);$('tMan').onclick=()=>manualCard(amt,tip)}
 function manualCard(amt,tip){
  $('tBox').innerHTML=`<h2>Manual card entry</h2><div class="amt">${money(amt+tip)}</div>
  <p>For security, the card number is never typed into this app. Key it into the card reader app instead (Square: <b>Charge → Manual card entry</b>): card number, expiry, CVC and billing ZIP (recommended).</p>
  <p style="color:var(--mute);font-size:13px">Once Square is connected, this button will open Square’s secure manual-entry screen with the amount filled in.</p>
+ <input id="tL4" inputmode="numeric" maxlength="4" placeholder="Last 4 of card (optional)" autocomplete="off" style="max-width:260px;margin:6px auto;display:block;text-align:center">
  <div class="row" style="justify-content:center"><button id="tBack">Back</button><button class="pri" id="tOk" style="background:#3f9b63">Approved</button></div>`;
- $('tBack').onclick=()=>tenderCard(amt,tip);$('tOk').onclick=()=>afterCard(amt,tip,'manual')}
-function afterCard(amt,tip,how){if(tip){closeTender();askReceipt(r=>{addPayment({type:'Card',amount:amt,tip,entry:how,receipt:r})});return}
+ $('tBack').onclick=()=>tenderCard(amt,tip);$('tOk').onclick=()=>afterCard(amt,tip,'manual',$('tL4').value)}
+function afterCard(amt,tip,how,l4){l4=String(l4||'').replace(/\D/g,'').slice(-4);if(tip){closeTender();askReceipt(r=>{addPayment({type:'Card',amount:amt,tip,entry:how,last4:l4,receipt:r})});return}
  $('tBox').classList.remove('blackpay');
  $('tBox').innerHTML=`<h2>Approved ✓</h2><p>Would you like to add a gratuity?</p>
  <div class="tq" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[20,22,25].map(p=>`<button data-g="${p}" style="min-height:84px;font-size:22px">${p}%<br><small style="font-size:14px;font-weight:600">${money(r2(amt*p/100))}</small></button>`).join('')}</div>
  <div class="row" style="justify-content:space-between"><button class="cbreak" id="tCust">Custom amount</button><button class="cbreak" id="tNone">No tip</button></div>`;
- const done=g=>{closeTender();askReceipt(r=>addPayment({type:'Card',amount:amt,tip:g,entry:how,receipt:r}))};
+ const done=g=>{closeTender();askReceipt(r=>addPayment({type:'Card',amount:amt,tip:g,entry:how,last4:l4,receipt:r}))};
  $('tBox').querySelector('.tq').onclick=e=>{const b=e.target.closest('button');if(b)done(r2(amt*(+b.dataset.g)/100))};
  $('tNone').onclick=()=>done(0);
  $('tCust').onclick=async()=>{const v=parseFloat(await askNum('Custom gratuity','Tip amount in dollars'));if(v>=0)done(r2(v))}}
@@ -882,7 +923,7 @@ async function finishCheck(){const t=totals();$('mPay').classList.remove('on');
  const sales=load('maro.sales',[]);
  sales.push({id:cur.id,opened:cur.opened,closed:Date.now(),table:cur.table,type:cur.type,guests:cur.guests,server:cur.server,
   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,qty:l.qty,total:lineTotal(l)})),sub:t.sub,disc:t.disc,discLabel:cur.disc?cur.disc.label:'',svc:t.svc,tax:t.tax,grand:t.grand,
-  tip:t.tips,payments:cur.payments,house:(cur.payments.find(p=>p.house)||{}).type||'',voids:cur.voids||[]});
+  tip:t.tips,payments:cur.payments,house:(cur.payments.find(p=>p.house)||{}).type||'',voids:cur.voids||[],reopened:!!cur.reopened,tab:JSON.parse(JSON.stringify(cur))});
  save('maro.sales',sales);splitN=0;delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Check closed ✓');showFloor()}
 
 /* ---------- time helpers ---------- */
@@ -923,8 +964,8 @@ $('cDone').onclick=()=>{clearTimeout(clockBack);view('lock')};
 /* ---------- manager portal ---------- */
 function openAdmin(){view('admin');aTab('rep')}
 $('adLock').onclick=()=>view('lock');
-function aTab(t){[...$('atabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('pRep').hidden=t!=='rep';$('pTs').hidden=t!=='ts';$('pEmp').hidden=t!=='emp';
- if(t==='emp')drawEmps();if(t==='ts'&&!$('tFrom').value)tsWeek(0)}
+function aTab(t){[...$('atabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('pRep').hidden=t!=='rep';$('pTs').hidden=t!=='ts';$('pEmp').hidden=t!=='emp';$('pChk').hidden=t!=='chk';$('pMenu').hidden=t!=='menu';
+ if(t==='chk')drawChecks();if(t==='menu')drawMenuAdmin();if(t==='emp')drawEmps();if(t==='ts'&&!$('tFrom').value)tsWeek(0)}
 $('atabs').onclick=e=>{const b=e.target.closest('button');if(b)aTab(b.dataset.t)};
 
 /* sales reports (Square-style layout) */
@@ -939,6 +980,7 @@ function salesSum(all){const sales=all.filter(x=>!x.voidedCheck);const r={discs:
   if(x.discLabel||x.disc){r.discs.push([x.discLabel||'Discount',x.disc||0])}
   if(x.payments&&x.payments.length)x.payments.forEach(pmt=>{const k=pmt.type==='Other'?'Other: '+(pmt.ref||''):pmt.type;const pp=r.pay[k]||(r.pay[k]={n:0,t:0});pp.n++;pp.t+=pmt.amount+(pmt.tip||0)});
   else{const pp=r.pay['Not recorded']||(r.pay['Not recorded']={n:0,t:0});pp.n++;pp.t+=x.grand}
+  (x.refunds||[]).forEach(f=>{r.refunds+=f.amount;const k='Refunds ('+f.method+')';const pp=r.pay[k]||(r.pay[k]={n:0,t:0});pp.n++;pp.t-=f.amount});
   if(x.house){const h=r.house[x.house]||(r.house[x.house]={n:0,t:0});h.n++;h.t+=x.grand}
   x.lines.forEach(l=>{l.bar?r.drink+=l.total:r.food+=l.total;const c=l.cat||'Other';r.cats[c]=(r.cats[c]||0)+l.total;const it=r.top[l.name]||(r.top[l.name]={q:0,t:0});it.q+=l.qty;it.t+=l.total})});
  r.gross=r.items+r.svc;r.net=r.gross-r.returns-r.disc;r.total=r.net+r.tax+r.tips+r.gift-r.refunds;r.collected=Object.values(r.pay).reduce((a,p)=>a+p.t,0);return r}
@@ -1043,6 +1085,125 @@ $('tPrint').onclick=async()=>{if(!tsRange)tsRun();const R=cfg.rcols||48,P=(a,b)=
   rows.push({t:P('Total hours',tot.toFixed(2)),b:1});if(e.rate)rows.push({t:P(`Pay @ ${money(e.rate)}/hr`,money(tot*e.rate)),b:1})});
  const lab=laborSum(tsRange[0],tsRange[1]);rows.push(L,{t:P('TOTAL LABOR HOURS',lab.hrs.toFixed(2)),b:1},{t:P('TOTAL LABOR COST',money(lab.cost)),b:1});
  try{await printRows(rows,'receipt');toast('Timesheets printed ✓')}catch(e){fail(e)}};
+
+/* ---------- Manager: menu management ---------- */
+const menuCats=()=>MENU.map((m,i)=>[m,i]).filter(([m])=>Array.isArray(m.items));
+const isReal=it=>it&&it[0]!=='---'&&!String(it[0]).startsWith('## ');
+const isWineCat=m=>(m.items||[]).some(it=>it[2]&&it[2].wine)||/wine|bubbles|sangria/i.test(m.c);
+function saveMenu(){save('maro.menu',{menu:MENU,ing:ING});if(cat>=MENU.length)cat=-1;renderCats();renderGrid()}
+function priceTxt(it){const o=it[2]||{};if(o.sizes&&o.sizes.length)return o.sizes.map(z=>esc(z[0])+' $'+z[1]).join(' · ');return it[1]==null?'Price asked at order':'$'+it[1]}
+function secOf(m,idx){let s='';for(let k=0;k<idx;k++){const x=m.items[k];if(String(x[0]).startsWith('## '))s=x[0].slice(3)}return s}
+function drawMenuAdmin(){
+ const sel=$('mCatF').value;$('mCatF').innerHTML='<option value="">All categories</option>'+menuCats().map(([m,i])=>`<option value="${i}">${esc(m.c)}</option>`).join('');$('mCatF').value=sel;
+ const q=$('mSearch').value.trim().toLowerCase();const fc=$('mCatF').value;let n=0;
+ const html=menuCats().filter(([m,i])=>fc===''||+fc===i).map(([m,ci])=>{const rows=m.items.map((it,ii)=>[it,ii]).filter(([it])=>isReal(it)&&(!q||it[0].toLowerCase().includes(q)));n+=rows.length;
+  return rows.length?`<div class="cday">${esc(m.c)}</div>`+rows.map(([it,ii])=>`<button class="crow" data-c="${ci}" data-i="${ii}"><b>${esc(it[0])}</b><span class="amt2">${it[2]&&it[2].sizes&&it[2].sizes.length?'':it[1]==null?'—':'$'+it[1]}</span><small>${priceTxt(it)}${(it[2]||{}).temp?' · temperature':''}</small><small></small></button>`).join(''):''}).join('');
+ $('mList').innerHTML=html||'<p style="color:var(--mute)">No items match.</p>'}
+$('mSearch').oninput=drawMenuAdmin;$('mCatF').onchange=drawMenuAdmin;
+$('mList').onclick=e=>{const b=e.target.closest('.crow');if(b)openItemEd(+b.dataset.c,+b.dataset.i)};
+$('mNew').onclick=()=>openItemEd($('mCatF').value===''?-1:+$('mCatF').value,-1);
+$('mReset').onclick=async()=>{if(!await ask('Reset the whole menu?','Every change made here (prices, names, new and deleted items) is undone and the original menu comes back.'))return;
+ localStorage.removeItem('maro.menu');toast('Menu reset — reloading');setTimeout(()=>location.reload(),600)};
+let ied=null;
+function fillSecs(ci,cur){const m=MENU[ci];const secs=(m.items||[]).filter(x=>String(x[0]).startsWith('## ')).map(x=>x[0].slice(3));
+ $('iSecW').hidden=!secs.length;$('iSec').innerHTML=secs.map(s=>`<option>${esc(s)}</option>`).join('');if(cur&&secs.includes(cur))$('iSec').value=cur;
+ const w=isWineCat(m);$('iWineW').hidden=$('iWineH').hidden=!w;$('iPriceW').hidden=$('iOptW').hidden=$('iFlags').hidden=w}
+function openItemEd(ci,ii){const cats=menuCats();if(ci<0)ci=cats[0][1];
+ $('iCat').innerHTML=cats.map(([m,i])=>`<option value="${i}">${esc(m.c)}</option>`).join('');$('iCat').value=ci;
+ const it=ii>=0?MENU[ci].items[ii]:['',null,{}];const o=it[2]||{};ied={ci,ii,orig:it[0]};
+ $('iTitle').textContent=ii>=0?'Edit item':'New item';$('iDel').hidden=ii<0;
+ $('iName').value=it[0];$('iPrice').value=it[1]==null?'':it[1];
+ const z=k=>(o.sizes||[]).find(x=>x[0]===k);$('iG').value=z('Glass')?z('Glass')[1]:'';$('iB').value=z('Bottle')?z('Bottle')[1]:'';$('iT').value=z('To-go bottle')?z('To-go bottle')[1]:'';
+ $('iOpts').value=o.wine?'':(o.sizes||[]).map(x=>x[0]+' '+x[1]).join('\n');
+ $('iTemp').checked=!!o.temp;$('iAdd').checked=!!o.addons;$('iTruf').checked=!!o.truffle;
+ $('iIng').value=(ING[it[0]]||[]).join(', ');
+ fillSecs(ci,ii>=0?secOf(MENU[ci],ii):'');$('mIEd').classList.add('on');if(ii<0)setTimeout(()=>$('iName').focus(),60)}
+$('iCat').onchange=()=>fillSecs(+$('iCat').value,'');
+$('iCancel').onclick=()=>$('mIEd').classList.remove('on');
+$('iDel').onclick=async()=>{const m=MENU[ied.ci];if(!await ask('Delete '+ied.orig+'?','It is removed from '+m.c+'. Past sales keep their records.'))return;
+ m.items.splice(ied.ii,1);delete ING[ied.orig];saveMenu();$('mIEd').classList.remove('on');drawMenuAdmin();toast(ied.orig+' deleted')};
+$('iSave').onclick=()=>{const name=$('iName').value.trim().replace(/\s+/g,' ');if(!name){toast('Enter a name');return}
+ if(name==='---'||name.startsWith('## ')){toast('Pick a different name');return}
+ const ci=+$('iCat').value,m=MENU[ci];
+ const dup=menuCats().some(([mm,i])=>mm.items.some((x,k)=>x[0].toLowerCase()===name.toLowerCase()&&!(i===ied.ci&&k===ied.ii)));if(dup){toast('An item called '+name+' already exists');return}
+ const num=v=>v===''?null:Math.round(+v*100)/100;let item;
+ if(isWineCat(m)){const g=num($('iG').value),b=num($('iB').value),t=num($('iT').value);if(!g&&!b){toast('Enter a glass or bottle price');return}
+  const zz=[];if(g)zz.push(['Glass',g]);if(b)zz.push(['Bottle',b]);if(t)zz.push(['To-go bottle',t]);item=[name,g||b,{sizes:zz,wine:true}]}
+ else{const pr=num($('iPrice').value);if(pr!=null&&!(pr>=0)){toast('Price must be a number');return}
+  const opts=$('iOpts').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const mm=l.match(/^(.*?)\s*\$?\s*(\d+(?:\.\d+)?)$/);return mm?[mm[1].trim(),+mm[2]]:null});
+  if(opts.some(x=>!x||!x[0])){toast('Each choice needs a name and a price, e.g. "8oz 169"');return}
+  const o={};if($('iTemp').checked)o.temp=true;if($('iAdd').checked)o.addons=true;if($('iTruf').checked)o.truffle=true;if(opts.length)o.sizes=opts;
+  item=Object.keys(o).length?[name,pr!=null?pr:(opts[0]?opts[0][1]:null),o]:[name,pr]}
+ const ing=$('iIng').value.split(',').map(x=>x.trim()).filter(Boolean);
+ const sec=$('iSecW').hidden?'':$('iSec').value;
+ if(ied.ii>=0&&ci===ied.ci&&sec===secOf(m,ied.ii))m.items[ied.ii]=item;
+ else{if(ied.ii>=0)MENU[ied.ci].items.splice(ied.ii,1);
+  let at=m.items.length;if(sec){const h=m.items.findIndex(x=>x[0]==='## '+sec);at=m.items.findIndex((x,k)=>k>h&&String(x[0]).startsWith('## '));if(at<0)at=m.items.length}
+  m.items.splice(at,0,item)}
+ if(ied.orig&&ied.orig!==name)delete ING[ied.orig];if(ing.length)ING[name]=ing;else delete ING[name];
+ saveMenu();$('mIEd').classList.remove('on');drawMenuAdmin();toast(name+' saved ✓')};
+
+/* ---------- Manager: checks / transactions ---------- */
+let cRange='today';
+$('cRng').onclick=e=>{const b=e.target.closest('button');if(!b)return;cRange=b.dataset.r;[...$('cRng').children].forEach(x=>x.classList.toggle('on',x===b));drawChecks()};
+$('cSearch').oninput=()=>drawChecks();
+const chkName=x=>x.type==='To go'||!x.table?(x.type&&x.type!=='Dine in'?x.type:'To go'):'Table '+x.table;
+const refTot=x=>(x.refunds||[]).reduce((a,r)=>a+r.amount,0);
+function payTxt(x){return (x.payments||[]).map(p=>(p.house?p.type:p.type)+(p.last4?' ••'+p.last4:'')+(p.ref&&p.type!=='Card'?' '+p.ref:'')).join(', ')||'No payment recorded'}
+function drawChecks(){const all=load('maro.sales',[]);const q=$('cSearch').value.trim().toLowerCase();
+ const d0=new Date();d0.setHours(0,0,0,0);const day=86400000;
+ const rng={today:[+d0,Infinity],yday:[+d0-day,+d0],7:[+d0-6*day,Infinity],30:[+d0-29*day,Infinity],all:[0,Infinity]}[cRange];
+ let list=all.map((x,i)=>[x,i]).filter(([x])=>q||x.closed>=rng[0]&&x.closed<rng[1]);
+ if(q){const qn=q.replace(/^\$/,'');list=list.filter(([x])=>{const amts=[x.grand,(x.grand||0)+(x.tip||0),...(x.payments||[]).flatMap(p=>[p.amount,p.amount+(p.tip||0)])].map(v=>(+v||0).toFixed(2));
+  if(/^\d+(\.\d{0,2})?$/.test(qn)&&amts.some(a=>a===(+qn).toFixed(2)||a.startsWith(qn)))return true;
+  const hay=[chkName(x),x.server,payTxt(x),...(x.payments||[]).map(p=>p.last4||''),...(x.lines||[]).map(l=>l.name),x.voidedCheck?'voided void':'',refTot(x)?'refund refunded':''].join(' ').toLowerCase();return hay.includes(q)})}
+ list.sort((a,b)=>b[0].closed-a[0].closed);
+ $('cInfo').textContent=(q?'Searching all dates · ':'')+list.length+' check'+(list.length===1?'':'s');
+ let lastDay='';$('cList').innerHTML=list.slice(0,300).map(([x,i])=>{const dd=new Date(x.closed).toDateString();const hd=dd!==lastDay?`<div class="cday">${esc(fD(x.closed))}</div>`:'';lastDay=dd;
+  const tags=(x.voidedCheck?'<span class="tag">VOIDED</span>':'')+(refTot(x)?`<span class="tag">REFUND ${money(refTot(x))}</span>`:'')+(x.reopened?'<span class="tag g">REOPENED</span>':'');
+  return hd+`<button class="crow" data-i="${i}"><b>${esc(chkName(x))}${tags}</b><span class="amt2">${money((x.grand||0)+(x.tip||0))}</span><small>${fT(x.closed)}${x.server?' · '+esc(x.server):''} · ${esc(payTxt(x))}</small><small>${x.tip?'tip '+money(x.tip):''}</small></button>`}).join('')
+  ||'<p style="color:var(--mute)">No checks'+(q?' match.':' in this period.')+'</p>'}
+$('cList').onclick=e=>{const b=e.target.closest('.crow');if(b)openCheck(+b.dataset.i)};
+function tabFromSale(x){if(x.tab)return JSON.parse(JSON.stringify(x.tab));
+ return{id:x.id,table:x.table,guests:x.guests,server:x.server,type:x.type,opened:x.opened,payments:JSON.parse(JSON.stringify(x.payments||[])),voids:x.voids||[],
+  disc:x.disc?{kind:'$',val:x.disc,label:x.discLabel||'Discount'}:undefined,taxExempt:!!x.house,
+  lines:(x.lines||[]).map(l=>({name:l.name,base:l.name,price:r2(l.total/(l.qty||1)),temp:'',addons:[],mods:[],note:'',allergy:false,qty:l.qty||1,sent:true,course:1,bar:!!l.bar,cat:l.cat||''}))}}
+function saveSale(i,x){const all=load('maro.sales',[]);all[i]=x;save('maro.sales',all)}
+function openCheck(i){const x=load('maro.sales',[])[i];if(!x)return;const rt=refTot(x);
+ $('chkBox').innerHTML=`<h2 style="margin-bottom:2px">${esc(chkName(x))}${x.voidedCheck?' <span style="color:#ff8a7a">· VOIDED</span>':''}</h2>
+ <div style="color:var(--mute)">Closed ${esc(fDT(x.closed))}${x.server?' · '+esc(x.server):''}${x.guests?' · '+x.guests+' guests':''}</div>
+ <div class="ckv">${(x.lines||[]).map(l=>`<span>${l.qty} ${esc(l.name)}</span><span>${money(l.total)}</span>`).join('')||'<span style="color:var(--mute)">No items</span><span></span>'}</div>
+ <div class="ckv" style="border-top:1px solid #3a3633;padding-top:8px"><span>Subtotal</span><span>${money(x.sub||0)}</span>${x.disc?`<span>Discount${x.discLabel?' ('+esc(x.discLabel)+')':''}</span><span>-${money(x.disc)}</span>`:''}${x.svc?`<span>Service charge</span><span>${money(x.svc)}</span>`:''}<span>Tax</span><span>${money(x.tax||0)}</span><span class="b">Total</span><span class="b">${money(x.grand||0)}</span>${x.tip?`<span>Tips</span><span>${money(x.tip)}</span>`:''}${rt?`<span style="color:#ff8a7a">Refunded</span><span style="color:#ff8a7a">-${money(rt)}</span>`:''}</div>
+ <div class="cday">Payments</div>${(x.payments||[]).map((p,k)=>`<div class="cpay"><span>${esc(p.type)}${p.last4?' ••'+esc(p.last4):''}${p.ref&&p.type!=='Card'?' · '+esc(p.ref):''}<br><small style="color:var(--mute)">${money(p.amount)}${p.tip?' + tip '+money(p.tip):''}</small></span>${x.voidedCheck?'':`<button data-tip="${k}">Adjust tip</button>`}</div>`).join('')||'<p style="color:var(--mute)">No payment recorded</p>'}
+ ${(x.refunds||[]).map(r=>`<div class="cpay"><span style="color:#ff8a7a">Refund ${money(r.amount)} · ${esc(r.method)}${r.reason?' · '+esc(r.reason):''}<br><small style="color:var(--mute)">${esc(fDT(r.ts))}</small></span></div>`).join('')}
+ <div class="cact">${x.voidedCheck?'':`<button id="kRe">Reopen check</button><button id="kRef">Refund</button>`}<button id="kPrint">Reprint receipt</button>${x.voidedCheck?'':`<button id="kVoid" style="color:#ff8a7a">Void check</button>`}</div>
+ <div id="kRefW" hidden style="margin-top:12px"><label for="kRAmt">Refund amount (up to ${money(Math.max(0,(x.grand||0)+(x.tip||0)-rt))})</label><input id="kRAmt" type="number" inputmode="decimal" step="0.01">
+  <label for="kRM">Refund to</label><select id="kRM">${['Card','Cash','Gift certificate','Other'].map(k=>`<option>${k}</option>`).join('')}</select>
+  <label for="kRR">Reason (optional)</label><input id="kRR"><small style="color:var(--mute)">Card refunds must also be issued on the card reader (Square) until it's connected to this app.</small>
+  <div class="row"><button id="kRNo">Cancel</button><button class="pri" id="kROk">Issue refund</button></div></div>
+ <div class="row" style="margin-top:12px"><button class="pri" id="kClose" style="flex:1">Done</button></div>`;
+ $('mChk').classList.add('on');const bx=$('chkBox');
+ $('kClose').onclick=()=>{$('mChk').classList.remove('on');drawChecks()};
+ bx.querySelectorAll('[data-tip]').forEach(b=>b.onclick=async()=>{const k=+b.dataset.tip;const p=x.payments[k];
+  const v=await askNum('Adjust tip',p.type+(p.last4?' ••'+p.last4:'')+' · '+money(p.amount)+'. Current tip '+money(p.tip||0)+'. New tip amount:');if(v===null||v===''||isNaN(parseFloat(v)))return;
+  const nv=r2(Math.max(0,parseFloat(v)));(x.tipLog=x.tipLog||[]).push({from:p.tip||0,to:nv,ts:Date.now()});p.tip=nv;x.tip=r2(x.payments.reduce((a,q)=>a+(q.tip||0),0));if(x.tab)x.tab.payments=JSON.parse(JSON.stringify(x.payments));
+  saveSale(i,x);toast('Tip updated to '+money(nv)+' ✓');openCheck(i)});
+ $('kPrint').onclick=async()=>{const keep=cur;cur=tabFromSale(x);try{await printBill(true)}finally{cur=keep}};
+ if(x.voidedCheck)return;
+ $('kVoid').onclick=async()=>{if(!await ask('Void this closed check?',chkName(x)+' · '+money(x.grand||0)+'. It is removed from sales and shows under voided checks. Card payments must also be voided or refunded on the card reader.'))return;
+  x.voids=(x.voids||[]).concat((x.lines||[]).map(l=>({name:l.name,qty:l.qty,total:l.total,sent:true,ts:Date.now()})));x.voidedCheck=true;x.voidedAt=Date.now();saveSale(i,x);toast('Check voided');openCheck(i)};
+ $('kRef').onclick=()=>{$('kRefW').hidden=false;$('kRAmt').value=Math.max(0,(x.grand||0)+(x.tip||0)-rt).toFixed(2);const cp=(x.payments||[]).find(p=>p.type==='Card');$('kRM').value=cp?'Card':((x.payments||[])[0]||{}).type||'Card';if(!['Card','Cash','Gift certificate','Other'].includes($('kRM').value))$('kRM').value='Other';$('kRAmt').focus()};
+ $('kRNo').onclick=()=>{$('kRefW').hidden=true};
+ $('kROk').onclick=async()=>{const a=r2(+$('kRAmt').value||0),max=r2((x.grand||0)+(x.tip||0)-rt);if(!(a>0)){toast('Enter an amount');return}if(a>max+0.001){toast('More than the check ('+money(max)+')');return}
+  if(!await ask('Refund '+money(a)+'?','To '+$('kRM').value+' for '+chkName(x)+'.'))return;
+  (x.refunds=x.refunds||[]).push({amount:a,method:$('kRM').value,reason:$('kRR').value.trim(),ts:Date.now()});saveSale(i,x);toast('Refund recorded ✓');openCheck(i)};
+ $('kRe').onclick=async()=>{let t=tabFromSale(x);
+  if(!await ask('Reopen this check?',chkName(x)+' goes back to the floor as an open check, with its payments kept. It leaves closed sales until it is closed again.'))return;
+  if(t.table&&t.type!=='To go'&&Object.values(tabs).some(o=>o.table==t.table&&o.id!==t.id)){const n=await askNum('Table '+t.table+' is in use','Reopen it on which table number?');if(!n)return;t.table=String(n).trim()}
+  if(tabs[t.id])t.id=Date.now().toString(36);t.reopened=true;t.payments=t.payments||[];
+  const all=load('maro.sales',[]);all.splice(i,1);save('maro.sales',all);tabs[t.id]=t;save('maro.tabs',tabs);
+  $('mChk').classList.remove('on');toast('Check reopened');openOrder(t)};
+}
 
 $('ePins').onclick=()=>{$('pPos').value=pins.pos;$('pAdm').value=pins.admin;$('mPins').classList.add('on')};
 $('pCancel').onclick=()=>$('mPins').classList.remove('on');
