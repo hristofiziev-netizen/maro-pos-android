@@ -188,7 +188,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.10</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.11</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -337,9 +337,9 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 </div></div>
 <div class="modal" id="mOpen"><div class="box">
   <h2 id="oTitle"></h2>
-  <label for="oName">Name</label><input id="oName" placeholder="e.g. Side of fries">
-  <label for="oPrice">Price ($)</label><input id="oPrice" type="number" inputmode="decimal" step="0.01" min="0">
-  <label for="oNote">Note for kitchen</label><input id="oNote">
+  <label for="oName" id="oNameL">Name</label><input id="oName" placeholder="e.g. Side of fries">
+  <label for="oPrice" id="oPriceL">Price ($)</label><input id="oPrice" type="number" inputmode="decimal" step="0.01" min="0">
+  <div id="oNoteW"><label for="oNote">Note for kitchen</label><input id="oNote"></div>
   <div class="row"><button id="oCancel">Cancel</button><button class="pri" id="oAdd">Add to order</button></div>
 </div></div>
 <div class="modal" id="mWine"><div class="box">
@@ -416,6 +416,7 @@ const MENU_DEFAULT=[
  {c:'Dessert',bg:'#2b8fe6',items:[['Banana Bread Pudding',15],['Flourless Chocolate',15],['Panna Cotta',15],['Cannoli',15],['Mixed Berries',16],['Crème Brûlée',15],['Caramel',15],['Tiramisu',16]]},
  {c:'Open Food',bg:'#d7ebe4',fg:'#1a1816',open:'food'},
  {c:'Open Drinks',bg:'#dde3ea',fg:'#1a1816',open:'drink',bar:true},
+ {c:'Gift Certificate',bg:'#f2e3b8',fg:'#1a1816',open:'gift'},
  {c:'Bar Menu',bg:'#43a843',group:true},
  {c:'Bubbles',bg:'#8a6b4e',bar:true,parent:'Bar Menu',items:[WN("Val D'Oca Prosecco",14,54,24),WN('Chateau de Bligny Champagne',24,94,64),WN('Berlucchi Sparkling Rose',0,94,64),WN('Veuve Clicquot Brut',0,145,115)]},
  {c:'Sangria',bg:'#e9c43c',fg:'#1a1816',bar:true,parent:'Bar Menu',items:[WN('Red Sangria',16,54,0),WN('White Sangria',16,54,0)]},
@@ -513,10 +514,11 @@ function renderGrid(){
 function lineTotal(l){return(l.price+l.addons.reduce((a,x)=>a+x[1],0))*l.qty}
 const r2=n=>Math.round(n*100)/100;
 function totals(t){t=t||cur;const sub=t.lines.reduce((a,l)=>a+lineTotal(l),0);const d=t.disc;
- const disc=d?r2(Math.min(sub,d.kind==='%'?sub*d.val/100:d.val)):0;const net=sub-disc;
- const svc=t.guests>=6?r2(net*cfg.svc/100):0;const tax=t.taxExempt?0:r2(net*cfg.tax/100);
+ const gift=r2(t.lines.filter(l=>l.gift).reduce((a,l)=>a+lineTotal(l),0)),food=sub-gift;
+ const disc=d?r2(Math.min(food,d.kind==='%'?food*d.val/100:d.val)):0;const net=sub-disc,taxable=food-disc;
+ const svc=t.guests>=6&&taxable>0?r2(taxable*cfg.svc/100):0;const tax=t.taxExempt?0:r2(taxable*cfg.tax/100);
  const paid=(t.payments||[]).reduce((a,p)=>a+p.amount,0),tips=(t.payments||[]).reduce((a,p)=>a+(p.tip||0),0);
- const grand=r2(net+svc+tax);return{sub,disc,net,svc,tax,grand,paid:r2(paid),tips:r2(tips),due:r2(grand-paid)}}
+ const grand=r2(net+svc+tax);return{sub,disc,net,svc,tax,grand,gift,paid:r2(paid),tips:r2(tips),due:r2(grand-paid)}}
 let selMode=false,selSet=new Set();
 function renderTicket(){
  $('tbl').value=cur.table;$('gst').value=cur.guests;$('srv').value=cur.server;$('ord').value=cur.type;
@@ -602,9 +604,12 @@ function pickWine(e){const b=e.target.closest('button');if(!b)return;const n=$('
  cur.lines.push({name:n,price:+b.dataset.p,temp:'',addons:[],note:'',allergy:false,qty:1,sent:false,course,bar:true,cat:MENU[cat].c});
  $('mWine').classList.remove('on');persist();renderTicket();toast(n+' added',1200)}
 $('wMain').onclick=pickWine;$('wTogo').onclick=pickWine;$('wCancel').onclick=()=>$('mWine').classList.remove('on');
-function openCustom(kind){$('oTitle').textContent=kind==='food'?'Open food':'Open drink';$('oName').value='';$('oPrice').value='';$('oNote').value='';$('mOpen').dataset.k=kind;$('mOpen').classList.add('on');setTimeout(()=>$('oName').focus(),50)}
+function openCustom(kind){const g=kind==='gift';$('oTitle').textContent=g?'Gift certificate':kind==='food'?'Open food':'Open drink';$('oName').placeholder=g?'Certificate # (optional)':'e.g. Side of fries';$('oNameL').textContent=g?'Certificate number (optional)':'Name';$('oPriceL').textContent=g?'Amount ($) — no tax':'Price ($)';$('oNoteW').hidden=g;$('oName').value='';$('oPrice').value='';$('oNote').value='';$('mOpen').dataset.k=kind;$('mOpen').classList.add('on');setTimeout(()=>$('oName').focus(),50)}
 $('oCancel').onclick=()=>$('mOpen').classList.remove('on');
 $('oAdd').onclick=()=>{const n=$('oName').value.trim(),pr=parseFloat($('oPrice').value);
+ if($('mOpen').dataset.k==='gift'){if(!(pr>0)){toast('Enter the gift certificate amount');return}
+  cur.lines.push({name:'Gift Certificate'+(n?' #'+n:''),price:Math.round(pr*100)/100,temp:'',addons:[],mods:[],note:'',allergy:false,qty:1,sent:true,course:1,bar:false,gift:true,cat:'Gift Certificate'});
+  $('mOpen').classList.remove('on');persist();renderTicket();toast('Gift certificate '+money(pr)+' added — no tax',1600);return}
  if(!n){toast('Enter a name');return}if(!(pr>=0)){toast('Enter a price');return}
  cur.lines.push({name:n,price:Math.round(pr*100)/100,temp:'',addons:[],note:$('oNote').value.trim(),allergy:false,qty:1,sent:false,course,bar:$('mOpen').dataset.k==='drink',cat:$('mOpen').dataset.k==='drink'?'Open Drinks':'Open Food'});
  $('mOpen').classList.remove('on');persist();renderTicket()};
@@ -697,7 +702,7 @@ const fail=e=>toast('Print failed: '+(e.message||'cannot reach printer')+'. Chec
 $('send').onclick=async()=>{
  const unsentAll=cur.lines.filter(l=>!l.sent);
  if(!unsentAll.length){toast('Nothing new to send');return}
- const drinks=unsentAll.filter(l=>l.bar),items=unsentAll.filter(l=>!l.bar);
+ const drinks=unsentAll.filter(l=>l.bar&&!l.gift),items=unsentAll.filter(l=>!l.bar&&!l.gift);
  if(!items.length){drinks.forEach(l=>l.sent=true);persist();renderTicket();toast('Drinks saved (no kitchen ticket)');showFloor();return}
  if(!cur.table&&cur.type==='Dine in'){toast('Enter a table number first');$('tbl').focus();return}
  const rows=[{t:pad(now(),cur.guests?`Guests: ${cur.guests}`:'No covers')},...(cur.server?[{t:`Server: ${cur.server}`}]:[]),{t:''},{t:cur.type==='To go'?'** TO GO **':'TABLE '+cur.table,big:1,b:1,c:1},{t:'-'.repeat(W())}];
@@ -741,7 +746,7 @@ $('close').onclick=async()=>{
  if(!await ask('Close table '+(cur.table||''),'This removes the order from open tables.'))return;
  if(cur.lines.length){const t=totals();const sales=load('maro.sales',[]);
   sales.push({id:cur.id,opened:cur.opened,closed:Date.now(),table:cur.table,type:cur.type,guests:cur.guests,server:cur.server,
-   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,qty:l.qty,total:lineTotal(l)})),sub:t.sub,disc:t.disc,discLabel:cur.disc?cur.disc.label:'',svc:t.svc,tax:t.tax,grand:t.grand,tip:t.tips,payments:cur.payments||[],voids:cur.voids||[],reopened:!!cur.reopened,tab:JSON.parse(JSON.stringify(cur))});
+   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,gift:!!l.gift,qty:l.qty,total:lineTotal(l)})),sub:t.sub,disc:t.disc,discLabel:cur.disc?cur.disc.label:'',svc:t.svc,tax:t.tax,grand:t.grand,tip:t.tips,payments:cur.payments||[],voids:cur.voids||[],reopened:!!cur.reopened,tab:JSON.parse(JSON.stringify(cur))});
   save('maro.sales',sales)}
  delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Table closed');showFloor()};
 
@@ -859,7 +864,8 @@ function drawItemPick(){const t=totals();const factor=t.sub?t.grand/t.sub:1;
  $('pItems').innerHTML=cur.lines.map((l,i)=>l.paidBy?'':`<label><input type="checkbox" data-pi="${i}"><span>${l.qty} × ${esc(l.name)}</span><b>${money(r2(lineTotal(l)*factor))}</b></label>`).join('')||'<small>All items are paid.</small>';
  $('pItems').hidden=false;$('pAmt').value='0.00';
  $('pItems').onchange=()=>{const sel=[...$('pItems').querySelectorAll('input:checked')].map(x=>+x.dataset.pi);$('pAmt').value=r2(Math.min(totals().due,sel.reduce((a,i)=>a+lineTotal(cur.lines[i])*factor,0))).toFixed(2)}}
-$('pTipP').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=+$('pAmt').value||0;$('pTip').value=b.dataset.tp==='0'?'':(r2(a*(+b.dataset.tp)/100)).toFixed(2)};
+const tipBase=a=>{const t=totals();return t.gift&&t.grand>0?r2(a*Math.max(0,t.grand-t.gift)/t.grand):a};
+$('pTipP').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=tipBase(+$('pAmt').value||0);$('pTip').value=b.dataset.tp==='0'?'':(r2(a*(+b.dataset.tp)/100)).toFixed(2)};
 $('pDisc').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset.d;if(cur.payments.length){toast('Add discounts before taking payments');return}
  if(d==='x'){cur.disc=null}
  else if(d==='cp'){const v=parseFloat(await askNum('Custom discount','Percent off (e.g. 25)'));if(!(v>0&&v<=100))return;cur.disc={kind:'%',val:v,label:v+'% off'}}
@@ -905,10 +911,10 @@ function manualCard(amt,tip){
 function afterCard(amt,tip,how,l4){l4=String(l4||'').replace(/\D/g,'').slice(-4);if(tip){closeTender();askReceipt(r=>{addPayment({type:'Card',amount:amt,tip,entry:how,last4:l4,receipt:r})});return}
  $('tBox').classList.add('blackpay');
  $('tBox').innerHTML=`<div class="cust"><h2 style="margin:0">Add a tip</h2><div class="csub" style="font-size:17px">Payment of ${money(amt)} approved ✓</div>
-  <div class="tipg">${[20,22,25].map(p=>`<button data-g="${p}">${p}%<small>${money(r2(amt*p/100))}</small></button>`).join('')}</div>
+  <div class="tipg">${[20,22,25].map(p=>`<button data-g="${p}">${p}%<small>${money(r2(tipBase(amt)*p/100))}</small></button>`).join('')}</div>
   <div class="smalls"><button class="clink" id="tCust">Custom tip</button><button class="clink" id="tNone">No tip</button></div></div>`;
  const done=g=>{closeTender();askReceipt(r=>addPayment({type:'Card',amount:amt,tip:g,entry:how,last4:l4,receipt:r}))};
- $('tBox').querySelector('.tipg').onclick=e=>{const b=e.target.closest('button');if(b)done(r2(amt*(+b.dataset.g)/100))};
+ $('tBox').querySelector('.tipg').onclick=e=>{const b=e.target.closest('button');if(b)done(r2(tipBase(amt)*(+b.dataset.g)/100))};
  $('tNone').onclick=()=>done(0);
  $('tCust').onclick=async()=>{const v=parseFloat(await askNum('Custom gratuity','Tip amount in dollars'));if(v>=0)done(r2(v))}}
 function askReceipt(cb){$('tBox').classList.add('blackpay');
@@ -949,7 +955,7 @@ async function finishCheck(){const t=totals();$('mPay').classList.remove('on');
  const last=cur.payments[cur.payments.length-1];if(!last||!last.receipt){await new Promise(res=>askReceipt(r=>{last.receipt=r;if(r.how==='print')printBill(true);res()}))}
  const sales=load('maro.sales',[]);
  sales.push({id:cur.id,opened:cur.opened,closed:Date.now(),table:cur.table,type:cur.type,guests:cur.guests,server:cur.server,
-  lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,qty:l.qty,total:lineTotal(l)})),sub:t.sub,disc:t.disc,discLabel:cur.disc?cur.disc.label:'',svc:t.svc,tax:t.tax,grand:t.grand,
+  lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,gift:!!l.gift,qty:l.qty,total:lineTotal(l)})),sub:t.sub,disc:t.disc,discLabel:cur.disc?cur.disc.label:'',svc:t.svc,tax:t.tax,grand:t.grand,
   tip:t.tips,payments:cur.payments,house:(cur.payments.find(p=>p.house)||{}).type||'',voids:cur.voids||[],reopened:!!cur.reopened,tab:JSON.parse(JSON.stringify(cur))});
  save('maro.sales',sales);splitN=0;delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Check closed ✓');showFloor()}
 
@@ -1001,20 +1007,20 @@ let lastRep=null;
 const fDT=ts=>{const d=new Date(ts);return `${DN[d.getDay()]}, ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getDate()}, ${fT(ts)}`};
 function salesSum(all){const sales=all.filter(x=>!x.voidedCheck);const r={discs:[],house:{},vChecks:all.length-sales.length,voidN:0,voidT:0,checks:sales.length,covers:0,items:0,svc:0,returns:0,disc:0,tax:0,tips:0,gift:0,refunds:0,food:0,drink:0,cats:{},top:{},servers:{},pay:{}};
   all.filter(x=>x.voidedCheck).forEach(x=>(x.voids||[]).forEach(v=>{r.voidN+=v.qty;r.voidT+=v.total}));
- sales.forEach(x=>{r.covers+=+x.guests||0;r.items+=x.sub;r.svc+=x.svc;r.tax+=x.tax;r.tips+=x.tip||0;r.disc+=x.disc||0;
+ sales.forEach(x=>{const gx=(x.lines||[]).filter(l=>l.gift).reduce((a,l)=>a+l.total,0);r.gift+=gx;r.covers+=+x.guests||0;r.items+=x.sub-gx;r.svc+=x.svc;r.tax+=x.tax;r.tips+=x.tip||0;r.disc+=x.disc||0;
   (x.voids||[]).forEach(v=>{r.voidN+=v.qty;r.voidT+=v.total});
-  const sv=x.server||'No server';r.servers[sv]=(r.servers[sv]||0)+x.sub;
+  const sv=x.server||'No server';r.servers[sv]=(r.servers[sv]||0)+x.sub-gx;
   if(x.discLabel||x.disc){r.discs.push([x.discLabel||'Discount',x.disc||0])}
   if(x.payments&&x.payments.length)x.payments.forEach(pmt=>{const k=pmt.type==='Other'?'Other: '+(pmt.ref||''):pmt.type;const pp=r.pay[k]||(r.pay[k]={n:0,t:0});pp.n++;pp.t+=pmt.amount+(pmt.tip||0)});
   else{const pp=r.pay['Not recorded']||(r.pay['Not recorded']={n:0,t:0});pp.n++;pp.t+=x.grand}
   (x.refunds||[]).forEach(f=>{r.refunds+=f.amount;const k='Refunds ('+f.method+')';const pp=r.pay[k]||(r.pay[k]={n:0,t:0});pp.n++;pp.t-=f.amount});
   if(x.house){const h=r.house[x.house]||(r.house[x.house]={n:0,t:0});h.n++;h.t+=x.grand}
-  x.lines.forEach(l=>{l.bar?r.drink+=l.total:r.food+=l.total;const c=l.cat||'Other';r.cats[c]=(r.cats[c]||0)+l.total;const it=r.top[l.name]||(r.top[l.name]={q:0,t:0});it.q+=l.qty;it.t+=l.total})});
+  x.lines.forEach(l=>{if(l.gift)return;l.bar?r.drink+=l.total:r.food+=l.total;const c=l.cat||'Other';r.cats[c]=(r.cats[c]||0)+l.total;const it=r.top[l.name]||(r.top[l.name]={q:0,t:0});it.q+=l.qty;it.t+=l.total})});
  r.gross=r.items+r.svc;r.net=r.gross-r.returns-r.disc;r.total=r.net+r.tax+r.tips+r.gift-r.refunds;r.collected=Object.values(r.pay).reduce((a,p)=>a+p.t,0);return r}
 const neg=v=>v?'-'+money(v):money(0);
 function salesBlocks(r){return [
  ['SALES',[['Covers',String(r.covers)],['Gross sales',money(r.gross),1],['  Items',money(r.items)],['  Service charges',money(r.svc)],['Returns',neg(r.returns)],['Discounts & comps',neg(r.disc)],
-  ['Net sales',money(r.net),1],['Tax',money(r.tax)],['Tips',money(r.tips)],['Gift card sales',money(r.gift)],['Refunds by amount',neg(r.refunds)],['Total',money(r.total),1]]],
+  ['Net sales',money(r.net),1],['Tax',money(r.tax)],['Tips',money(r.tips)],['Gift certificates sold (no tax)',money(r.gift)],['Refunds by amount',neg(r.refunds)],['Total',money(r.total),1]]],
  ['PAYMENTS',[['Total collected',money(r.collected),1],...['Card','Cash','Gift certificate'].map(k=>[`  ${k} x ${r.pay[k]?r.pay[k].n:0}`,money(r.pay[k]?r.pay[k].t:0)]),
   ...Object.keys(r.pay).filter(k=>!['Card','Cash','Gift certificate',...HOUSE].includes(k)).map(k=>[`  ${k} x ${r.pay[k].n}`,money(r.pay[k].t)])]],
  ['HOUSE ACCOUNTS',[...HOUSE.map(k=>[`  ${k} x ${r.house[k]?r.house[k].n:0}`,money(r.house[k]?r.house[k].t:0)]),['Total house accounts',money(Object.values(r.house).reduce((a,h)=>a+h.t,0)),1]]],
@@ -1204,7 +1210,7 @@ $('cList').onclick=e=>{const b=e.target.closest('.crow');if(b)openCheck(+b.datas
 function tabFromSale(x){if(x.tab)return JSON.parse(JSON.stringify(x.tab));
  return{id:x.id,table:x.table,guests:x.guests,server:x.server,type:x.type,opened:x.opened,payments:JSON.parse(JSON.stringify(x.payments||[])),voids:x.voids||[],
   disc:x.disc?{kind:'$',val:x.disc,label:x.discLabel||'Discount'}:undefined,taxExempt:!!x.house,
-  lines:(x.lines||[]).map(l=>({name:l.name,base:l.name,price:r2(l.total/(l.qty||1)),temp:'',addons:[],mods:[],note:'',allergy:false,qty:l.qty||1,sent:true,course:1,bar:!!l.bar,cat:l.cat||''}))}}
+  lines:(x.lines||[]).map(l=>({name:l.name,base:l.name,price:r2(l.total/(l.qty||1)),temp:'',addons:[],mods:[],note:'',allergy:false,qty:l.qty||1,sent:true,course:1,bar:!!l.bar,gift:!!l.gift,cat:l.cat||''}))}}
 function saveSale(i,x){const all=load('maro.sales',[]);all[i]=x;save('maro.sales',all)}
 function openCheck(i){const x=load('maro.sales',[])[i];if(!x)return;const rt=refTot(x);
  $('chkBox').innerHTML=`<h2 style="margin-bottom:2px">${esc(chkName(x))}${x.voidedCheck?' <span style="color:#ff8a7a">· VOIDED</span>':''}</h2>
