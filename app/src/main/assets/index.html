@@ -169,6 +169,14 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .ckv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 0}.ckv .b{font-weight:800}
 .cpay{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:8px 12px;margin:6px 0}.cpay span{flex:1}
 .cact{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}.cact button,.cpay button{min-height:56px;background:#3a3633;font-weight:700;padding:0 14px}.cpay button{min-height:44px}#iDel{background:#3a3633}
+.ahome{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:20px 16px}
+@media (min-width:700px){.ahome{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:28px 24px}}
+@media (min-width:1100px){.ahome{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ahome button{aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--card);border-radius:22px;font-size:clamp(18px,3vw,24px);font-weight:800;color:var(--ink);padding:10px}
+.ahome button:active{transform:scale(.97)}
+.ahome .ai{width:clamp(64px,12vw,96px);height:clamp(64px,12vw,96px);border-radius:50%;background:var(--ember);display:flex;align-items:center;justify-content:center}
+.ahome svg{width:55%;height:55%;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.aback{display:flex;align-items:center;gap:12px;padding:10px 16px 0}.aback h2{margin:0}.aback .backb{background:var(--card);min-height:52px;width:64px;border-radius:14px}.aback .backb svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .apane{padding:16px;max-width:1000px;margin:0 auto}
 .big{width:100%;min-height:96px;font-size:24px;font-weight:800;background:var(--ember);color:#fff;border-radius:16px}
 .rng{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;align-items:end}.rng button{background:var(--card);padding:0 16px;font-weight:700}
@@ -208,7 +216,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.14</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.15</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -220,8 +228,10 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <button class="pill" id="cDone" style="margin-top:20px">Done</button>
 </div>
 <div id="admin">
-  <div class="fbar"><h2>Manager</h2><button class="pill" id="adShare">Share app</button><button class="pill" id="openSet">Settings</button><button class="pill" id="adLock">Lock</button></div>
-  <div class="atabs" id="atabs"><button data-t="rep" class="on">Reports</button><button data-t="ts">Timesheets</button><button data-t="emp">Employees</button><button data-t="chk">Checks</button><button data-t="menu">Menu</button><button data-t="tax">Taxes</button></div>
+  <div class="fbar"><h2>Manager</h2><button class="pill" id="adShare" hidden>Share app</button><button class="pill" id="openSet" hidden>Settings</button><button class="pill" id="adLock">Lock</button></div>
+  <div id="aHome" class="ahome"><button data-h="rep"><span class="ai"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span>Reports</span></button><button data-h="ts"><span class="ai"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Timesheets</span></button><button data-h="emp"><span class="ai"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.8 3.4-5.5 6.5-5.5s5.7 1.7 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.8 3.1 2.4 3.5 5.2"/></svg></span><span>Employees</span></button><button data-h="chk"><span class="ai"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span><span>Checks</span></button><button data-h="menu"><span class="ai"><svg viewBox="0 0 24 24"><path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M7 3v5"/><path d="M17 21V3c-2.2 1.2-3 3.5-3 7 0 2 1 3 3 3"/></svg></span><span>Menu</span></button><button data-h="tax"><span class="ai"><svg viewBox="0 0 24 24"><path d="M12 2v20"/><path d="M17 6.5c-.8-1.6-2.6-2.5-5-2.5-3 0-5 1.4-5 3.6 0 5 10 2.6 10 8 0 2.3-2.2 3.9-5 3.9-2.6 0-4.5-1-5.4-2.8"/></svg></span><span>Taxes</span></button><button data-h="set"><span class="ai"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span><span>Settings</span></button><button data-h="share"><span class="ai"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></span><span>Share app</span></button></div>
+  <div class="aback" id="aBack" hidden><button class="backb" id="aBackBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><h2 id="aTitle"></h2></div>
+  <div class="atabs" id="atabs" hidden><button data-t="rep" class="on">Reports</button><button data-t="ts">Timesheets</button><button data-t="emp">Employees</button><button data-t="chk">Checks</button><button data-t="menu">Menu</button><button data-t="tax">Taxes</button></div>
   <div class="apane" id="pRep">
     <button class="big" id="rToday">Run today's report</button>
     <div class="rng"><button data-r="yday">Yesterday</button><button data-r="week">This week</button><button data-r="lweek">Last week</button><button data-r="month">This month</button><button data-r="year">This year</button>
@@ -1071,9 +1081,13 @@ function askMgr(msg){return new Promise(res=>{$('mgrMsg').textContent=msg;$('mgr
  $('mgrPin').onkeydown=e=>{if(e.key==='Enter')$('mgrOk').click()}})}
 
 /* ---------- manager portal ---------- */
-function openAdmin(){view('admin');aTab('rep')}
+function openAdmin(){view('admin');aHome()}
+const ATITLE={rep:'Reports',ts:'Timesheets',emp:'Employees',chk:'Checks',menu:'Menu',tax:'Taxes'};
+function aHome(){$('aHome').hidden=false;$('aBack').hidden=true;['pRep','pTs','pEmp','pChk','pMenu','pTax'].forEach(i=>$(i).hidden=true);window.scrollTo(0,0)}
+$('aHome').onclick=e=>{const b=e.target.closest('button');if(!b)return;const h=b.dataset.h;if(h==='set'){$('openSet').click();return}if(h==='share'){$('adShare').click();return}aTab(h)};
+$('aBackBtn').onclick=aHome;
 $('adLock').onclick=()=>view('lock');
-function aTab(t){[...$('atabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('pRep').hidden=t!=='rep';$('pTs').hidden=t!=='ts';$('pEmp').hidden=t!=='emp';$('pChk').hidden=t!=='chk';$('pMenu').hidden=t!=='menu';$('pTax').hidden=t!=='tax';if(t==='tax')runTax();
+function aTab(t){$('aHome').hidden=true;$('aBack').hidden=false;$('aTitle').textContent=ATITLE[t]||'';window.scrollTo(0,0);[...$('atabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('pRep').hidden=t!=='rep';$('pTs').hidden=t!=='ts';$('pEmp').hidden=t!=='emp';$('pChk').hidden=t!=='chk';$('pMenu').hidden=t!=='menu';$('pTax').hidden=t!=='tax';if(t==='tax')runTax();
  if(t==='chk')drawChecks();if(t==='menu')drawMenuAdmin();if(t==='emp')drawEmps();if(t==='ts'&&!$('tFrom').value)tsWeek(0)}
 $('atabs').onclick=e=>{const b=e.target.closest('button');if(b)aTab(b.dataset.t)};
 
