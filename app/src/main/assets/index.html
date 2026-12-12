@@ -776,9 +776,9 @@ $('send').onclick=async()=>{
  if(cur.lines.some(l=>l.sent&&!l.bar))rows.push({t:'(Add-on to earlier order)',red:1});
  try{await printRows(rows);items.forEach(l=>l.sent=true);drinks.forEach(l=>l.sent=true);persist();renderTicket();toast('Sent to kitchen ✓');showFloor()}catch(e){fail(e)}
 };
-async function printBill(paid){
- const R=cfg.rcols||48,P=(l,r)=>pad(l,r,R),line={t:'-'.repeat(R)};
- const t=totals();const rows=[{logo:1},...(cfg.rlogo!==false?[]:[{t:'MARO WOOD GRILL',big:1,b:1,c:1}]),{t:'1915 South Coast Highway',c:1},{t:'Laguna Beach, CA',c:1},{t:'949.793.4044',c:1},line,
+function billRows(paid,tab,R0){const cur=tab;
+ const R=R0||cfg.rcols||48,P=(l,r)=>pad(l,r,R),line={t:'-'.repeat(R)};
+ const t=totals(cur);const rows=[{logo:1},...(cfg.rlogo!==false?[]:[{t:'MARO WOOD GRILL',big:1,b:1,c:1}]),{t:'1915 South Coast Highway',c:1},{t:'Laguna Beach, CA',c:1},{t:'949.793.4044',c:1},line,
   {t:P(cur.type==='To go'?'To go':'Table '+cur.table,cur.guests?`Guests: ${cur.guests}`:'')},{t:P(now(),cur.server?`Server: ${cur.server}`:'')},line];
  cur.lines.forEach(l=>{const pr=(l.price*l.qty).toFixed(2);wrap(`${l.qty} ${l.name}`,R-10).forEach((x,k)=>rows.push({t:k?'  '+x:P(x,pr)}));
   l.addons.forEach(a=>rows.push({t:P('    + '+a[0],(a[1]*l.qty).toFixed(2))}))});
@@ -790,6 +790,8 @@ async function printBill(paid){
   if(t.tips)rows.push({t:P('TOTAL WITH TIP',money(t.grand+t.tips)),b:1});rows.push({t:''},{t:'PAID - THANK YOU',b:1,c:1})}
  else rows.push({t:P('Tip','____________')},{t:''},{t:P('Total','____________')},{t:''},{t:''},{t:P('Signature','____________________')},{t:''},{t:'Thank you!',b:1,c:1});
  rows.push({t:'www.marowoodgrill.com',c:1});
+ return rows}
+async function printBill(paid){const rows=billRows(paid,cur);
  try{await printRows(rows,'receipt');toast(paid?'Receipt printed ✓':'Check printed ✓')}catch(e){fail(e)}
 }
 $('billBtn').onclick=()=>{if(!cur.lines.length){toast('Order is empty');return}printBill(false)};
@@ -1002,7 +1004,7 @@ function receiptScreen(head,done){$('tBox').classList.add('blackpay');
   $('rcOk').onclick=()=>{let to=$('rcTo').value.trim();
    if(k==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)){toast('Please check the email address');return}
    if(k==='text'){const d=to.replace(/\D/g,'');if(d.length<10){toast('Please enter a 10-digit mobile number');return}to=d.slice(-10).replace(/(\d{3})(\d{3})(\d{4})/,'($1) $2-$3')}
-   const opt=$('rcOpt').checked;saveContact(k,to,opt);fin({how:k,to,sent:false,optin:opt});toast('Thank you!'+(opt?' You\u2019re on the list.':''),2400)}};
+   const opt=$('rcOpt').checked;saveContact(k,to,opt);fin({how:k,to,sent:false,optin:opt});toast('Thank you!'+(k==='email'?' Your receipt is on its way.':'')+(opt?' You\u2019re on the list.':''),2600)}};
  $('rcNo').onclick=()=>fin({how:'none'})}
 function approved(amt,tip,how,l4,gw){l4=String(l4||'').replace(/\D/g,'').slice(-4);beep();
  const p=Object.assign({type:'Card',amount:amt,tip,entry:how,last4:l4},gw||{});
@@ -1038,7 +1040,7 @@ async function finishCheck(){const t=totals();$('mPay').classList.remove('on');
  sales.push({id:cur.id,opened:cur.opened,closed:Date.now(),table:cur.table,type:cur.type,guests:cur.guests,server:cur.server,
   lines:cur.lines.map(l=>({name:l.name,cat:l.cat||'',bar:!!l.bar,gift:!!l.gift,qty:l.qty,total:lineTotal(l)})),sub:t.sub,disc:t.disc,discLabel:cur.disc?cur.disc.label:'',svc:t.svc,tax:t.tax,grand:t.grand,
   tip:t.tips,payments:cur.payments,house:(cur.payments.find(p=>p.house)||{}).type||'',voids:cur.voids||[],reopened:!!cur.reopened,tab:JSON.parse(JSON.stringify(cur))});
- save('maro.sales',sales);splitN=0;delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Check closed ✓');showFloor()}
+ save('maro.sales',sales);try{queueReceipt(sales[sales.length-1])}catch(e){}splitN=0;delete tabs[cur.id];save('maro.tabs',tabs);cur=blank();renderTicket();toast('Check closed ✓');showFloor()}
 
 /* ---------- time helpers ---------- */
 const DAY=86400000,DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -1467,6 +1469,21 @@ function runTax(){if(!$('txFrom').value)txPreset('tm');
    {t:P('Checks',String(L.n))},{t:P('Taxable sales',money(L.taxable))},{t:P('Tax-exempt sales',money(L.exempt))},{t:P('Gift certificates sold',money(L.gift))},{t:P('Tax rate',L.rate+'%')},line,
    {t:P('Tax charged',money(L.tax))},...(L.refTax?[{t:P('Less tax on refunds','-'+money(L.refTax))}]:[]),{t:P('SALES TAX COLLECTED',money(L.net)),b:1},line];
   try{await printRows(rows,'receipt');toast('Tax report sent to printer ✓')}catch(e){fail(e)}}}
+
+/* ---------- receipt outbox: email now, text later ---------- */
+function receiptText(tab){return billRows(true,tab,42).filter(r=>!r.logo&&!r.qr).map(r=>{const t=r.t||'';return r.c?' '.repeat(Math.max(0,Math.floor((42-t.length)/2)))+t:t}).join('\n')}
+function queueReceipt(sale){const r=((sale.payments||[]).slice().reverse().find(p=>p.receipt&&p.receipt.to)||{}).receipt;if(!r||!r.to)return;
+ const ob=load('maro.outbox',[]);ob.push({id:sale.id+'-'+Date.now(),saleId:sale.id,kind:r.how,to:r.to,ts:Date.now(),tries:0});save('maro.outbox',ob);flushOutbox()}
+let flushing=false;
+async function flushOutbox(){if(flushing||!cloudS)return;flushing=true;
+ try{const ob=load('maro.outbox',[]);const sales=load('maro.sales',[]);
+  for(const m of ob.filter(m=>!m.sent&&m.kind==='email'&&m.tries<8)){const x=sales.find(y=>y.id===m.saleId);if(!x||!x.tab){m.tries=99;continue}
+   m.tries++;try{const tk=await cloudToken();const logo=(document.querySelector('img[alt="Maro Wood Grill"]')||{}).src||'';
+    const r=await fetch(CLOUD.url+'/functions/v1/receipt',{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},
+     body:JSON.stringify({to:m.to,subject:'Your receipt from Maro Wood Grill',text:receiptText(x.tab),logo})});
+    const j=await r.json().catch(()=>({}));if(j.ok){m.sent=Date.now()}else m.err=j.message||('HTTP '+r.status)}catch(e){m.err=e.message}}
+  save('maro.outbox',ob)}finally{flushing=false}}
+setInterval(flushOutbox,5*60*1000);setTimeout(flushOutbox,8000);
 
 $('ePins').onclick=()=>{$('pPos').value=pins.pos;$('pAdm').value=pins.admin;$('mPins').classList.add('on')};
 $('pCancel').onclick=()=>$('mPins').classList.remove('on');
