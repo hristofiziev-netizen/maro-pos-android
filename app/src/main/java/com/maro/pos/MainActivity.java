@@ -151,8 +151,25 @@ public class MainActivity extends Activity {
                 socket.connect(new InetSocketAddress(ip, port), 5000);
                 socket.setSoTimeout(5000);
                 OutputStream out = socket.getOutputStream();
-                out.write(data);
-                out.flush();
+                java.io.InputStream in = socket.getInputStream();
+                // Send in chunks so large jobs (logo images) are not cut off by the printer's buffer
+                int off = 0;
+                while (off < data.length) {
+                    int n = Math.min(1024, data.length - off);
+                    out.write(data, off, n);
+                    out.flush();
+                    off += n;
+                    // throw away any status bytes the printer sends back, so closing the socket does not reset it
+                    while (in.available() > 0) in.read(new byte[in.available()]);
+                }
+                // Close gently: tell the printer we're done sending, then wait for it to finish reading
+                socket.shutdownOutput();
+                socket.setSoTimeout(4000);
+                byte[] buf = new byte[256];
+                long until = System.currentTimeMillis() + 4000;
+                try {
+                    while (System.currentTimeMillis() < until && in.read(buf) != -1) { /* drain */ }
+                } catch (java.net.SocketTimeoutException ignored) { }
                 return "ok";
             } catch (Exception e) {
                 return "Cannot reach printer at " + ip + " (" + e.getClass().getSimpleName() + ")";
