@@ -208,7 +208,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.12</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.13</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -754,7 +754,7 @@ $('send').onclick=async()=>{
 };
 async function printBill(paid){
  const R=cfg.rcols||48,P=(l,r)=>pad(l,r,R),line={t:'-'.repeat(R)};
- const t=totals();const rows=[{logo:1},{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:'1915 South Coast Highway',c:1},{t:'Laguna Beach, CA',c:1},{t:'949.793.4044',c:1},line,
+ const t=totals();const rows=[{logo:1},...(cfg.rlogo!==false?[]:[{t:'MARO WOOD GRILL',big:1,b:1,c:1}]),{t:'1915 South Coast Highway',c:1},{t:'Laguna Beach, CA',c:1},{t:'949.793.4044',c:1},line,
   {t:P(cur.type==='To go'?'To go':'Table '+cur.table,cur.guests?`Guests: ${cur.guests}`:'')},{t:P(now(),cur.server?`Server: ${cur.server}`:'')},line];
  cur.lines.forEach(l=>{const pr=(l.price*l.qty).toFixed(2);wrap(`${l.qty} ${l.name}`,R-10).forEach((x,k)=>rows.push({t:k?'  '+x:P(x,pr)}));
   l.addons.forEach(a=>rows.push({t:P('    + '+a[0],(a[1]*l.qty).toFixed(2))}))});
@@ -801,7 +801,7 @@ $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
  try{await printRows([{t:'MARO POS',big:1,b:1},{t:'Test print OK'},{t:'Red line test',red:1},{t:'1234567890'.repeat(5).slice(0,W())},{t:now()}]);toast('Test print sent ✓')}catch(e){fail(e)}};
 
 $('testR').onclick=async()=>{cfg.rip=$('rip').value.trim()||cfg.rip;cfg.rlogo=$('rlogo').checked;
- try{await printRows([{logo:1},{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:'Receipt printer test OK',c:1},{t:'1234567890'.repeat(5).slice(0,cfg.rcols||48)},{t:now(),c:1}],'receipt');toast('Receipt test sent ✓')}catch(e){fail(e)}};
+ try{await printRows([{logo:1},...(cfg.rlogo!==false?[]:[{t:'MARO WOOD GRILL',big:1,b:1,c:1}]),{t:'Receipt printer test OK',c:1},{t:'1234567890'.repeat(5).slice(0,cfg.rcols||48)},{t:now(),c:1}],'receipt');toast('Receipt test sent ✓')}catch(e){fail(e)}};
 /* ---------- PIN lock + floor plan ---------- */
 const APP_URL='https://github.com/hristofiziev-netizen/maro-pos-android/releases/latest/download/MaroPOS.apk';
 $('shareApp').onclick=$('adShare').onclick=async()=>{const txt='Download the Maro POS app (Android): '+APP_URL;
