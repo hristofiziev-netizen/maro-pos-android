@@ -216,7 +216,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.20</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.21</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1351,7 +1351,7 @@ function openCheck(i){const x=load('maro.sales',[])[i];if(!x)return;const rt=ref
  <div class="ckv" style="border-top:1px solid #3a3633;padding-top:8px"><span>Subtotal</span><span>${money(x.sub||0)}</span>${x.disc?`<span>Discount${x.discLabel?' ('+esc(x.discLabel)+')':''}</span><span>-${money(x.disc)}</span>`:''}${x.svc?`<span>Service charge</span><span>${money(x.svc)}</span>`:''}<span>Tax</span><span>${money(x.tax||0)}</span><span class="b">Total</span><span class="b">${money(x.grand||0)}</span>${x.tip?`<span>Tips</span><span>${money(x.tip)}</span>`:''}${rt?`<span style="color:#ff8a7a">Refunded</span><span style="color:#ff8a7a">-${money(rt)}</span>`:''}</div>
  <div class="cday">Payments</div>${(x.payments||[]).map((p,k)=>`<div class="cpay"><span>${esc(p.type)}${p.tipOnly?' (extra tip)':''}${p.last4?' ••'+esc(p.last4):''}${p.ref&&p.type!=='Card'?' · '+esc(p.ref):''}<br><small style="color:var(--mute)">${money(p.amount)}${p.tip?' + tip '+money(p.tip):''}${p.transId?' · '+esc((p.gateway||'').replace(' TEST',''))+' #'+esc(p.transId)+(p.reversed?' ('+esc(p.reversed)+')':''):''}</small></span>${x.voidedCheck||p.tipOnly?'':`<button data-tip="${k}">Adjust tip</button>`}</div>`).join('')||'<p style="color:var(--mute)">No payment recorded</p>'}
  ${(x.refunds||[]).map(r=>`<div class="cpay"><span style="color:#ff8a7a">Refund ${money(r.amount)} · ${esc(r.method)}${r.reason?' · '+esc(r.reason):''}<br><small style="color:var(--mute)">${esc(fDT(r.ts))}</small></span></div>`).join('')}
- <div class="cact">${x.voidedCheck?'':`<button id="kRe">Reopen check</button><button id="kRef">Refund</button>`}<button id="kPrint">Reprint receipt</button>${x.voidedCheck?'':`<button id="kVoid" style="color:#ff8a7a">Void check</button>`}</div>
+ <div class="cact">${x.voidedCheck?'':`<button id="kRe">Reopen check</button><button id="kRef">Refund</button>`}<button id="kPrint">Reprint receipt</button><button id="kSend">Text / email receipt</button>${x.voidedCheck?'':`<button id="kVoid" style="color:#ff8a7a">Void check</button>`}</div>
  <div id="kRefW" hidden style="margin-top:12px"><label for="kRAmt">Refund amount (up to ${money(Math.max(0,(x.grand||0)+(x.tip||0)-rt))})</label><input id="kRAmt" type="number" inputmode="decimal" step="0.01">
   <label for="kRM">Refund to</label><select id="kRM">${['Card','Cash','Gift certificate','Other'].map(k=>`<option>${k}</option>`).join('')}</select>
   <label for="kRR">Reason (optional)</label><input id="kRR"><small style="color:var(--mute)">${(x.payments||[]).some(p=>p.transId)?'Card refunds go back to the card through '+((x.payments||[]).find(p=>p.transId)||{}).gateway+' automatically.':'This card was run on the Square reader — refund it there too.'}</small>
@@ -1372,6 +1372,11 @@ function openCheck(i){const x=load('maro.sales',[])[i];if(!x)return;const rt=ref
   const go=await ask('Charge the extra '+money(delta)+' tip?','The original card payment can’t be raised after it’s approved. If the guest is still here, run their card again for just '+money(delta)+'. It is added to this check as tip.');
   if(!go)return;$('mChk').classList.remove('on');tipCharge(i,k,delta,nv)});
  $('kPrint').onclick=async()=>{const keep=cur;cur=tabFromSale(x);try{await printBill(true)}finally{cur=keep}};
+ $('kSend').onclick=()=>receiptScreen(`<h2 style="text-align:center;margin:10px 0 0">${x.type==='To go'?'To go':'Table '+x.table} · ${money(x.grand+(x.tip||0))}</h2>`,async r=>{
+  if(r.how==='print'){const keep=cur;cur=tabFromSale(x);try{await printBill(true)}finally{cur=keep}return}
+  if(r.how!=='email'&&r.how!=='text')return;
+  const ob=load('maro.outbox',[]);ob.push({id:x.id+'-'+Date.now(),saleId:x.id,kind:r.how,to:r.to,ts:Date.now(),tries:0});save('maro.outbox',ob);
+  if(r.how==='text'&&!cfg.smsOn)toast('Number saved. Texts start once text receipts are turned on in Settings.',3200);flushOutbox()});
  if(x.voidedCheck)return;
  $('kVoid').onclick=async()=>{if(!await ask('Void this closed check?',chkName(x)+' · '+money(x.grand||0)+'. It is removed from sales and shows under voided checks. Card payments must also be voided or refunded on the card reader.'))return;
   for(const p of (x.payments||[]).filter(p=>p.transId&&!p.reversed)){try{p.reversed=await gwReverse(p,r2(p.amount+(p.tip||0)));toast('Card ••'+(p.last4||'')+' '+p.reversed,3000)}catch(e){if(!await ask('Card reversal failed','The card processor said: '+e.message+'. Void the check in the POS anyway?'))return}}
@@ -1481,7 +1486,7 @@ function queueReceipt(sale){const r=((sale.payments||[]).slice().reverse().find(
 let flushing=false;
 async function flushOutbox(){if(flushing||!cloudS)return;flushing=true;
  try{const ob=load('maro.outbox',[]);const sales=load('maro.sales',[]);
-  for(const m of ob.filter(m=>!m.sent&&(m.kind==='email'||(m.kind==='text'&&cfg.smsOn))&&m.tries<(m.kind==='text'?300:8))){const x=sales.find(y=>y.id===m.saleId);if(!x||!x.tab){m.tries=99;continue}
+  for(const m of ob.filter(m=>!m.sent&&(m.kind==='email'||(m.kind==='text'&&cfg.smsOn))&&m.tries<(m.kind==='text'?300:8))){const x0=sales.find(y=>y.id===m.saleId);if(!x0){m.tries=99;continue}const x={tab:tabFromSale(x0)};
    m.tries++;try{const tk=await cloudToken();const logo=(document.querySelector('img[alt="Maro Wood Grill"]')||{}).src||'';
     const r=await fetch(CLOUD.url+'/functions/v1/'+(m.kind==='text'?'sms':'receipt'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},
      body:JSON.stringify(m.kind==='text'?{action:'send',to:m.to,text:smsText(x.tab)}:{to:m.to,subject:'Your receipt from Maro Wood Grill',text:receiptText(x.tab),logo})});
