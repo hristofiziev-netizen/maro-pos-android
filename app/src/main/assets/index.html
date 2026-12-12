@@ -910,12 +910,11 @@ function tenderCard(amt,tip0){const t=totals();$('tBox').classList.add('blackpay
   <div class="cbig">${money(amt)}</div>${rows}
   <h2 style="margin:26px 0 0">Add a tip</h2>
   <div class="tipg">${[20,22,25].map(p=>`<button data-g="${p}">${p}%<small>${money(r2(tb*p/100))}</small></button>`).join('')}</div>
-  <div class="smalls"><button class="clink" id="tCust">Other amount</button><button class="clink" id="tNone">No tip</button></div></div>`;
+  <div class="smalls"><button class="clink" id="tCust">Other amount</button></div></div>`;
  $('mTender').classList.add('on');$('tNo').onclick=closeTender;
  const go=g=>tapCard(amt,r2(g));
  $('tBox').querySelector('.tipg').onclick=e=>{const b=e.target.closest('button');if(b)go(tb*(+b.dataset.g)/100)};
- $('tNone').onclick=()=>go(0);
- $('tCust').onclick=async()=>{const v=parseFloat(await askNum('Tip amount','Enter the tip in dollars'));if(v>=0)go(v)}}
+ $('tCust').onclick=async()=>{const v=parseFloat(await askNum('Tip amount','Enter the tip in dollars (0 for no tip)'));if(v>=0)go(v)}}
 function beep(){try{const A=window.AudioContext||window.webkitAudioContext;const c=new A();[[0,1046],[0.16,1568]].forEach(([at,f])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,c.currentTime+at);g.gain.exponentialRampToValueAtTime(0.5,c.currentTime+at+0.01);g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+at+0.14);o.connect(g);g.connect(c.destination);o.start(c.currentTime+at);o.stop(c.currentTime+at+0.16)});setTimeout(()=>c.close(),800)}catch(e){}}
 function tapHead(amt,tip){return `<div class="cust" style="text-align:center"><div class="ctop"><button class="clink" id="tNo">Back</button><span></span></div>
  <div class="cbig" style="margin-bottom:4px">${money(amt+tip)}</div>${tip?`<div class="csub" style="font-size:17px">${money(amt)} + tip ${money(tip)}</div>`:''}${NFC}`}
