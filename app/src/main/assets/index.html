@@ -1283,7 +1283,7 @@ function openCheck(i){const x=load('maro.sales',[])[i];if(!x)return;const rt=ref
  $('kROk').onclick=async()=>{const a=r2(+$('kRAmt').value||0),max=r2((x.grand||0)+(x.tip||0)-rt);if(!(a>0)){toast('Enter an amount');return}if(a>max+0.001){toast('More than the check ('+money(max)+')');return}
   if(!await ask('Refund '+money(a)+'?','To '+$('kRM').value+' for '+chkName(x)+'.'))return;
   let gwRes='';const gp=$('kRM').value==='Card'&&(x.payments||[]).find(p=>p.transId&&!p.reversed);
-  if(gp){try{const d=await anet('details',{transId:gp.transId});if(/pendingSettlement|pendingCapture/i.test(d.status||'')&&Math.abs(a-(gp.amount+(gp.tip||0)))>0.009){toast('This card payment has not settled yet (overnight). Before that, only the full amount can be cancelled.',6000);return}
+  if(gp){try{const d=await anet('details',{transId:gp.transId});if(/Authorize/.test(gp.gateway||'')&&/pendingSettlement|pendingCapture/i.test(d.status||'')&&Math.abs(a-(gp.amount+(gp.tip||0)))>0.009){toast('This card payment has not settled yet (overnight). Before that, only the full amount can be cancelled.',6000);return}
     gwRes=await gwReverse(gp,a);if(gwRes==='voided')gp.reversed='voided'}catch(e){toast('Card processor: '+e.message,6000);return}}
   (x.refunds=x.refunds||[]).push({amount:a,method:$('kRM').value,reason:$('kRR').value.trim(),ts:Date.now(),gateway:gwRes});saveSale(i,x);toast('Refund recorded ✓');openCheck(i)};
  $('kRe').onclick=async()=>{let t=tabFromSale(x);
@@ -1337,6 +1337,8 @@ $('clOut').onclick=async()=>{if(!await ask('Sign this tablet out of the cloud?',
 $('clPing').onclick=async()=>{toast('Checking…');const was=cfg.proc;cfg.proc=$('sProc').value==='manual'?'nmi-test':$('sProc').value;const nm=gwName();try{const r=await anet('ping');toast(r.ok?nm+' connection OK ✓ ('+r.env+')':nm+' connection failed: '+r.message,5000)}catch(e){toast(e.message,4000)}finally{cfg.proc=was}};
 // reverse a card payment on the gateway: void if not settled yet, otherwise refund
 async function gwReverse(p,amount){const d=await anet('details',{transId:p.transId});if(!d.ok)throw new Error(d.message||'Lookup failed');
+ const full=Math.abs(amount-(p.amount+(p.tip||0)))<0.01;
+ if(!full&&!/Authorize/.test(p.gateway||'')&&!/voided|canceled/i.test(d.status||'')){const r=await anet('refund',{transId:p.transId,amount,last4:p.last4});if(!r.ok)throw new Error(r.message);return 'refunded'}
  if(/pendingCapture|PendingSettlement|authorizedPendingCapture|^pending$/i.test(d.status||'')){const v=await anet('void',{transId:p.transId});if(!v.ok)throw new Error(v.message);return 'voided'}
  if(/voided|declined|expired|canceled|failed/i.test(d.status||''))return 'already '+d.status;
  const r=await anet('refund',{transId:p.transId,amount,last4:p.last4});if(!r.ok)throw new Error(r.message);return 'refunded'}
