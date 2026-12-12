@@ -327,6 +327,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <label for="svc">Service charge % (parties of 6 or more)</label><input id="svc" type="number">
   <label for="cols">Characters per line</label><input id="cols" type="number">
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="rlogo" style="width:24px;height:24px;min-height:0"> Print the Maro logo on receipts</label>
+  <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="smsOn" style="width:24px;height:24px;min-height:0"> Send text receipts (turn on once Twilio approves the campaign)</label>
   <div class="sh" style="margin-top:16px">Cloud account &amp; card processing</div>
   <div id="clStat" style="margin:6px 0;color:var(--mute)"></div>
   <div id="clForm"><label for="clEmail">Restaurant email</label><input id="clEmail" type="email" inputmode="email" autocomplete="username">
@@ -820,9 +821,9 @@ $('newTab').onclick=()=>{persist();cur=blank();$('mTabs').classList.remove('on')
 $('tabsClose').onclick=()=>$('mTabs').classList.remove('on');
 
 /* ---------- settings ---------- */
-$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('sProc').value=cfg.proc||'manual';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
+$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('sProc').value=cfg.proc||'manual';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
 $('setCancel').onclick=()=>$('mSet').classList.remove('on');
-$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40)),proc:$('sProc').value,rlogo:$('rlogo').checked};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
+$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40)),proc:$('sProc').value,rlogo:$('rlogo').checked,smsOn:$('smsOn').checked};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
 $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
  try{await printRows([{t:'MARO POS',big:1,b:1},{t:'Test print OK'},{t:'Red line test',red:1},{t:'1234567890'.repeat(5).slice(0,W())},{t:now()}]);toast('Test print sent ✓')}catch(e){fail(e)}};
 
@@ -1004,7 +1005,7 @@ function receiptScreen(head,done){$('tBox').classList.add('blackpay');
   $('rcOk').onclick=()=>{let to=$('rcTo').value.trim();
    if(k==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)){toast('Please check the email address');return}
    if(k==='text'){const d=to.replace(/\D/g,'');if(d.length<10){toast('Please enter a 10-digit mobile number');return}to=d.slice(-10).replace(/(\d{3})(\d{3})(\d{4})/,'($1) $2-$3')}
-   const opt=$('rcOpt').checked;saveContact(k,to,opt);fin({how:k,to,sent:false,optin:opt});toast('Thank you!'+(k==='email'?' Your receipt is on its way.':'')+(opt?' You\u2019re on the list.':''),2600)}};
+   const opt=$('rcOpt').checked;saveContact(k,to,opt);fin({how:k,to,sent:false,optin:opt});toast('Thank you!'+(k==='email'||(k==='text'&&cfg.smsOn)?' Your receipt is on its way.':'')+(opt?' You\u2019re on the list.':''),2600)}};
  $('rcNo').onclick=()=>fin({how:'none'})}
 function approved(amt,tip,how,l4,gw){l4=String(l4||'').replace(/\D/g,'').slice(-4);beep();
  const p=Object.assign({type:'Card',amount:amt,tip,entry:how,last4:l4},gw||{});
@@ -1472,15 +1473,18 @@ function runTax(){if(!$('txFrom').value)txPreset('tm');
 
 /* ---------- receipt outbox: email now, text later ---------- */
 function receiptText(tab){return billRows(true,tab,42).filter(r=>!r.logo&&!r.qr).map(r=>{const t=r.t||'';return r.c?' '.repeat(Math.max(0,Math.floor((42-t.length)/2)))+t:t}).join('\n')}
+function smsText(tab){const skip=/^(1915 South Coast|Laguna Beach|949\.793|www\.)/;
+ const L=billRows(true,tab,34).filter(r=>!r.logo&&!r.qr&&r.t&&!/^-+$/.test(r.t)&&!skip.test(r.t.trim())).map(r=>r.t.trim().replace(/ {2,}/g,'  '));
+ return 'Maro Wood Grill receipt\n'+L.join('\n')+'\nQuestions? 949-793-4044. Reply STOP to opt out.'}
 function queueReceipt(sale){const r=((sale.payments||[]).slice().reverse().find(p=>p.receipt&&p.receipt.to)||{}).receipt;if(!r||!r.to)return;
  const ob=load('maro.outbox',[]);ob.push({id:sale.id+'-'+Date.now(),saleId:sale.id,kind:r.how,to:r.to,ts:Date.now(),tries:0});save('maro.outbox',ob);flushOutbox()}
 let flushing=false;
 async function flushOutbox(){if(flushing||!cloudS)return;flushing=true;
  try{const ob=load('maro.outbox',[]);const sales=load('maro.sales',[]);
-  for(const m of ob.filter(m=>!m.sent&&m.kind==='email'&&m.tries<8)){const x=sales.find(y=>y.id===m.saleId);if(!x||!x.tab){m.tries=99;continue}
+  for(const m of ob.filter(m=>!m.sent&&(m.kind==='email'||(m.kind==='text'&&cfg.smsOn))&&m.tries<(m.kind==='text'?300:8))){const x=sales.find(y=>y.id===m.saleId);if(!x||!x.tab){m.tries=99;continue}
    m.tries++;try{const tk=await cloudToken();const logo=(document.querySelector('img[alt="Maro Wood Grill"]')||{}).src||'';
-    const r=await fetch(CLOUD.url+'/functions/v1/receipt',{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},
-     body:JSON.stringify({to:m.to,subject:'Your receipt from Maro Wood Grill',text:receiptText(x.tab),logo})});
+    const r=await fetch(CLOUD.url+'/functions/v1/'+(m.kind==='text'?'sms':'receipt'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},
+     body:JSON.stringify(m.kind==='text'?{action:'send',to:m.to,text:smsText(x.tab)}:{to:m.to,subject:'Your receipt from Maro Wood Grill',text:receiptText(x.tab),logo})});
     const j=await r.json().catch(()=>({}));if(j.ok){m.sent=Date.now()}else m.err=j.message||('HTTP '+r.status)}catch(e){m.err=e.message}}
   save('maro.outbox',ob)}finally{flushing=false}}
 setInterval(flushOutbox,5*60*1000);setTimeout(flushOutbox,8000);
