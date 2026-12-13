@@ -225,6 +225,8 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .e86c{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.e86c button{background:var(--card);padding:0 16px;min-height:48px;font-weight:700;border-radius:12px}.e86c button.on{background:var(--ember);color:#fff}
 .e86i{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.e86i button{background:var(--card);min-height:72px;border-radius:14px;text-align:left;padding:10px 12px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.e86i button small{font-weight:800;color:var(--mute)}.e86i button.lim{background:#f6c9c1;color:#3a1410}.e86i button.lim small{color:#b3261e}.e86i button.out{background:#3a3836;color:#8d8781}.e86i button.out small{color:#cfc8c0}
 .harow{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px}.harow>div{flex:1}.harow.hm{cursor:pointer}.harow b{font-size:20px;display:block}.harow small{color:var(--mute)}.tgl{width:64px;height:36px;min-height:0;border-radius:18px;background:#4a4642;position:relative;padding:0;flex:none}.tgl i{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .15s}.tgl.on{background:#3f9b63}.tgl.on i{left:32px}
+.ftabs .dotw{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ffb020;margin-left:6px;vertical-align:middle}
+#onlist{padding:6px 14px 20px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.oncard{background:var(--card);border-radius:16px;padding:14px 16px;border-left:6px solid var(--ember)}.onh b{font-size:20px;display:block}.onh span{color:var(--mute);font-size:14px}.oni{margin:10px 0;font-size:16px;line-height:1.5}.oni em{color:#ffb4a3;font-style:normal}.onf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.onf span{font-weight:800;margin-right:auto}.onf span.w{color:#ffb020}.onf span.ok{color:#5fd08a}.onf b{font-size:18px;margin-right:6px}
 </style>
 </head>
 <body>
@@ -234,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.60</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.61</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -304,6 +306,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="movebar" id="moveBar" hidden><span id="moveTxt"></span><button id="moveCancel">Cancel</button></div>
   <div class="ftabs" id="ftabs"></div>
   <div class="pages" id="plan"></div>
+  <div id="onlist" hidden></div>
 </div>
 <div class="app">
   <header>
@@ -945,21 +948,29 @@ const PLANS=[
   ['1',173,1411],['2',373,1411],['3',573,1411],['4',771,1411],['5',971,1411],
   ['T8',129,1656],['T7',331,1656],['T6',531,1656],['T5',731,1656],
   ['T4',129,1836],['T3',331,1836],['T2',531,1836],['T1',731,1836],['9',1062,1695]]}];
-let page=0;
+let page=0,onView=false;
+function drawOnline(onl){onl=onl.slice().sort((a,b)=>(a.opened||0)-(b.opened||0));
+ $('onlist').innerHTML=onl.length?onl.map(t=>{const e=t.ext;return `<div class="oncard" data-id="${esc(t.id)}"><div class="onh"><b>${esc(e.src)} #${esc(e.no)}</b><span>${e.pickup?'Pickup':'Delivery'}${e.who?' · '+esc(e.who):''}${e.ready?' · ready by '+esc(e.ready):''}</span></div>
+  <div class="oni">${t.lines.map(l=>`${l.qty} × ${esc(l.name)}${(l.mods||[]).length?' <em>('+l.mods.map(m=>esc(m.t)).join(', ')+')</em>':''}`).join('<br>')}</div>
+  <div class="onf"><span class="${t.autoPrint?'w':'ok'}">${t.autoPrint?'Waiting to print':'Printed ✓'}</span>${seeAmt(t)?'<b>'+money(t.lines.reduce((a,l)=>a+lineTotal(l),0))+'</b>':''}<button class="pill" data-pr="${esc(t.id)}">Print to kitchen</button><button class="pill" data-op="${esc(t.id)}">Open check</button></div></div>`}).join(''):'<p style="color:var(--mute);padding:20px 4px">No online orders right now. Grubhub orders show up here automatically.</p>'}
+$('onlist').onclick=async e=>{const pr=e.target.closest('[data-pr]');if(pr){const t=tabs[pr.dataset.pr];if(t){try{await printOnline1(t);toast('Sent to the kitchen ✓')}catch(er){fail(er)}showFloor()}return}
+ const op=e.target.closest('[data-op]');if(op){const t=tabs[op.dataset.op];if(t&&await mayOpen(t))openOrder(t)}};
 const tabFor=id=>Object.values(tabs).find(t=>t.type==='Dine in'&&String(t.table)===id&&t.lines.length);
 function showFloor(){
- $('ftabs').innerHTML=PLANS.map((p,i)=>`<button class="${i===page?'on':''}" data-p="${i}">${p.name}</button>`).join('');
+ const onl=Object.values(tabs).filter(t=>t&&t.ext&&t.lines&&t.lines.length);const waitN=onl.filter(t=>t.autoPrint).length;
+ $('ftabs').innerHTML=PLANS.map((p,i)=>`<button class="${!onView&&i===page?'on':''}" data-p="${i}">${p.name}</button>`).join('')+`<button class="${onView?'on':''}" data-p="on">Online${onl.length?' · '+onl.length:''}${waitN?' <i class="dotw"></i>':''}</button>`;
+ $('plan').hidden=onView;$('onlist').hidden=!onView;if(onView)drawOnline(onl);
  $('plan').innerHTML=PLANS.map(P=>`<div class="page"><div class="plan" style="aspect-ratio:${P.w}/${P.h};width:min(100%,max(calc((100vh - 190px)*${P.w}/${P.h}),560px));--fs:${(P.size*0.3).toFixed(2)}cqw">`+P.tables.map(([id,x,y,r])=>{const t=tabFor(id);
   return `<button class="tb${t?' busy':''}" data-t="${id}" style="${t?'background:'+ownerInfo(t).color+';':''}width:${P.size}%;left:${(x/P.w*100).toFixed(2)}%;top:${((y-P.y0)/P.h*100).toFixed(2)}%;--r:${r||0}deg"><span>${id}${t&&seeAmt(t)?`<small>$${Math.round(t.lines.reduce((a,l)=>a+lineTotal(l),0))}</small>`:''}</span></button>`}).join('')+'</div></div>').join('');
  requestAnimationFrame(()=>{$('plan').scrollLeft=page*$('plan').clientWidth});
- empColors();const own={};Object.values(tabs).forEach(t=>{if(t&&t.lines&&t.lines.length){const o=ownerInfo(t);own[o.id]=o}});
- $('togo').innerHTML=(Object.keys(own).length?`<div class="legend">${Object.values(own).map(o=>`<span><i style="background:${o.color}"></i>${esc(o.name.split(' ')[0])}</span>`).join('')}</div>`:'')+Object.values(tabs).filter(t=>t.type==='To go'&&t.lines.length).map(t=>`<button class="pill" style="background:${ownerInfo(t).color};color:#fff" data-id="${esc(t.id)}">${t.ext?esc(t.ext.src+' #'+t.ext.no+(t.ext.who?' · '+t.ext.who:'')):'To go'} · ${t.lines.length} items${seeAmt(t)?' · '+money(t.lines.reduce((a,l)=>a+lineTotal(l),0)):''}</button>`).join('');
+ empColors();const own={};Object.values(tabs).forEach(t=>{if(t&&!t.ext&&t.lines&&t.lines.length){const o=ownerInfo(t);own[o.id]=o}});
+ $('togo').innerHTML=(Object.keys(own).length?`<div class="legend">${Object.values(own).map(o=>`<span><i style="background:${o.color}"></i>${esc(o.name.split(' ')[0])}</span>`).join('')}</div>`:'')+Object.values(tabs).filter(t=>t.type==='To go'&&t.lines.length&&!t.ext).map(t=>`<button class="pill" style="background:${ownerInfo(t).color};color:#fff" data-id="${esc(t.id)}">${t.ext?esc(t.ext.src+' #'+t.ext.no+(t.ext.who?' · '+t.ext.who:'')):'To go'} · ${t.lines.length} items${seeAmt(t)?' · '+money(t.lines.reduce((a,l)=>a+lineTotal(l),0)):''}</button>`).join('');
  view('floor');
 }
 function setCourse(c){course=c;[...$('cbar').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===c));if(c===1)$('cbar').scrollLeft=0}
 $('cbar').onclick=e=>{const b=e.target.closest('button');if(b)setCourse(+b.dataset.c)};
 function openOrder(t){cur=t;cat=-1;setCourse(1);renderCats();renderGrid();renderTicket();view('order')}
-$('ftabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;page=+b.dataset.p;$('plan').scrollTo({left:page*$('plan').clientWidth,behavior:'smooth'})};
+$('ftabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p==='on'){onView=true;showFloor();return}if(onView){onView=false;page=+b.dataset.p;showFloor();return}page=+b.dataset.p;$('plan').scrollTo({left:page*$('plan').clientWidth,behavior:'smooth'})};
 $('plan').addEventListener('scroll',()=>{const p=Math.round($('plan').scrollLeft/Math.max(1,$('plan').clientWidth));if(p!==page){page=p;[...$('ftabs').children].forEach((x,i)=>x.classList.toggle('on',i===p))}});
 let gTable=null;
 $('gq').innerHTML=[1,2,3,4,5,6,7,8].map(n=>`<button data-n="${n}">${n}</button>`).join('');
@@ -1206,7 +1217,7 @@ function drawHA(){const ON=load('maro.online',{}),HM=load('maro.hamenu',{});
  if(haOpen){const list=(HM[haOpen]||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
   $('haList').innerHTML=`<button class="pill" data-back="1" style="margin-bottom:10px">&larr; All house accounts</button><h3 style="margin:4px 0 4px">${esc(haOpen)} menu</h3><p style="color:var(--mute);margin:0 0 10px;font-size:14px">Items are added here automatically the first time they show up in a ${esc(haOpen)} order, with the price from the email. Tap an item to change its name or price, or remove it.</p>`+
    (list.length?list.map(it=>`<div class="harow hm" data-name="${esc(it.name)}"><div><b style="font-size:17px">${esc(it.name)}</b><small>${it.added?'Added '+fD(it.added):''}${it.seen?' · last ordered '+fD(it.seen):''}</small></div><b>${money(it.price||0)}</b></div>`).join(''):'<p style="color:var(--mute)">No items yet. They appear after the first order comes in.</p>');return}
- $('haList').innerHTML=HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n!=='Grubhub'?' (email reader coming soon)':''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button></div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
+ $('haList').innerHTML=`<div class="harow" style="border:1px solid #3a3633"><div><b style="font-size:16px">This device</b><small>${cfg.printOnline?'✓ Prints online orders to the kitchen ('+esc(cfg.ip||'')+')':'✗ Does not print online orders (turn on in Settings on the kitchen-printing device)'}${window.__onlErr?' · last print error: '+esc(window.__onlErr):''}</small></div></div>`+HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n!=='Grubhub'?' (email reader coming soon)':''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button></div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
 $('haList').onclick=async e=>{
  if(e.target.closest('[data-back]')){haOpen=null;drawHA();return}
  const mb=e.target.closest('[data-menu]');if(mb){haOpen=mb.dataset.menu;drawHA();return}
@@ -1707,13 +1718,14 @@ setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 /* ---------- online orders (Grubhub email): print to kitchen on the chosen device ---------- */
 let onlBusy=false;
 async function printOnlineOrders(){if(onlBusy||!cfg.printOnline)return;const ON=load('maro.online',{});const todo=Object.values(tabs).filter(t=>t&&t.autoPrint&&t.ext&&ON[t.ext.src]&&t.lines&&t.lines.length);if(!todo.length)return;onlBusy=true;
- try{for(const t of todo){const e=t.ext,half=Math.floor(W()/2);
+ try{for(const t of todo){await printOnline1(t);toast(t.ext.src+' order #'+t.ext.no+' sent to the kitchen',4000);if(document.body.dataset.v==='floor')showFloor()}}
+ catch(err){window.__onlErr=err.message||'printer';toast('Online order print failed: '+(err.message||'printer'),5000)}finally{onlBusy=false}}
+async function printOnline1(t){{const e=t.ext,half=Math.floor(W()/2);
   const rows=[{t:pad(now(),'ONLINE ORDER')},{t:''},{t:(e.src+' #'+e.no).toUpperCase(),big:1,b:1,c:1},{t:(e.pickup?'PICKUP':'DELIVERY')+(e.who?' · '+e.who:''),b:1,c:1},...(e.ready?[{t:'Ready by '+e.ready,b:1,c:1,red:1}]:[]),{t:'-'.repeat(W())}];
   if(t.lines.length<=2)rows.push({t:''});const st0=rows.length;
   t.lines.forEach(l=>{wrap(`${l.qty} x ${l.name}`,half).forEach((x,k)=>rows.push({t:(k?'    ':'')+x,big:1,b:1}));(l.mods||[]).forEach(m=>wrap('  '+m.t.toUpperCase(),half-2).forEach(x=>rows.push({t:x,b:1,big:1,red:1})));rows.push({t:''})});
   {let u=rows.slice(st0).reduce((a,r)=>a+(r.big?2:1),0);while(u<15){rows.push({t:''});u++}}
-  await printRows(rows);t.autoPrint=false;t.lines.forEach(l=>l.sent=true);t.printedAt=Date.now();save('maro.tabs',tabs);toast(e.src+' order #'+e.no+' sent to the kitchen',4000);if(document.body.dataset.v==='floor')showFloor()}}
- catch(err){toast('Online order print failed: '+(err.message||'printer'),5000)}finally{onlBusy=false}}
+  await printRows(rows);t.autoPrint=false;t.lines.forEach(l=>l.sent=true);t.printedAt=Date.now();save('maro.tabs',tabs)}}
 setInterval(()=>{try{printOnlineOrders()}catch(e){}},5000);
 /* ---------- receipt outbox: email now, text later ---------- */
 function receiptText(tab){return billRows(true,tab,42).filter(r=>!r.logo&&!r.qr).map(r=>{const t=r.t||'';return r.c?' '.repeat(Math.max(0,Math.floor((42-t.length)/2)))+t:t}).join('\n')}
