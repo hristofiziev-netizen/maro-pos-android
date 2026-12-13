@@ -234,7 +234,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.59</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.60</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -361,6 +361,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="rlogo" style="width:24px;height:24px;min-height:0"> Print the Maro logo on receipts</label>
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="smsOn" style="width:24px;height:24px;min-height:0"> Send text receipts (turn on once Twilio approves the campaign)</label>
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="pOnline" style="width:24px;height:24px;min-height:0"> This device prints online orders (Grubhub) to the kitchen — turn on for ONE device only</label>
+  <label for="repPh">Text the short report to (phone numbers, comma separated)</label><input id="repPh" inputmode="tel" placeholder="714-362-6063, 310-622-5894">
   <div class="sh" style="margin-top:16px">Cloud account &amp; card processing</div>
   <div id="clStat" style="margin:6px 0;color:var(--mute)"></div>
   <div id="clForm"><label for="clEmail">Restaurant email</label><input id="clEmail" type="email" inputmode="email" autocomplete="username">
@@ -902,9 +903,9 @@ $('newTab').onclick=()=>{persist();cur=blank();$('mTabs').classList.remove('on')
 $('tabsClose').onclick=()=>$('mTabs').classList.remove('on');
 
 /* ---------- settings ---------- */
-$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=!!cfg.printOnline;$('sProc').value=cfg.proc||'manual';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
+$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=!!cfg.printOnline;$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
 $('setCancel').onclick=()=>$('mSet').classList.remove('on');
-$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40)),proc:$('sProc').value,rlogo:$('rlogo').checked,smsOn:$('smsOn').checked,printOnline:$('pOnline').checked};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
+$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40)),proc:$('sProc').value,rlogo:$('rlogo').checked,smsOn:$('smsOn').checked,printOnline:$('pOnline').checked,repPhones:$('repPh').value.trim()};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
 $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
  try{await printRows([{t:'MARO POS',big:1,b:1},{t:'Test print OK'},{t:'Red line test',red:1},{t:'1234567890'.repeat(5).slice(0,W())},{t:now()}]);toast('Test print sent ✓')}catch(e){fail(e)}};
 
@@ -1286,7 +1287,11 @@ function runReport(from,to,title,inclOpen){const sales=load('maro.sales',[]).fil
  if($('rPrint'))$('rPrint').onclick=async()=>{const R=cfg.rcols||48;const H=lastRep.head;const rr=[{t:H[0],big:1,b:1},...H.slice(1).map(t=>({t})),{t:'='.repeat(R)}];
   lastRep.boxes.forEach(([k,v,sub])=>{rr.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1});if(sub)rr.push({t:pad('',sub,R)})});rr.push({t:'='.repeat(R)});
   rr.push({t:'EMPLOYEE HOURS',b:1},{t:'-'.repeat(R)});lastRep.emp.forEach(([k,v,bold])=>rr.push(bold?{t:pad(k,v,R),b:1}:{t:pad(k,v,R)}));rr.push({t:'-'.repeat(R)});
-  try{await printRows(rr,'receipt');toast('Short report printed ✓')}catch(e){fail(e)}};
+  try{await printRows(rr,'receipt');toast('Short report printed ✓')}catch(e){fail(e)}
+  try{const ph=String(cfg.repPhones!=null?cfg.repPhones:'7143626063,3106225894').split(/[,;\s]+/).map(x=>x.replace(/\D/g,'')).filter(x=>x.length>=10);if(ph.length){
+   const txt='Maro Wood Grill · '+lastRep.head[0]+'\n'+lastRep.head[2].replace(/ -$/,'')+' – '+lastRep.head[3]+'\n'+lastRep.boxes.map(([k,v,sub])=>k+': '+v+(sub?' ('+sub+')':'')).join('\n');
+   const ob=load('maro.outbox',[]);ph.forEach(n=>ob.push({id:'rep-'+Date.now()+'-'+n,kind:'text',to:n,raw:txt,ts:Date.now(),tries:0}));save('maro.outbox',ob);flushOutbox();
+   if(!cfg.smsOn)toast('Report saved to text '+ph.length+' numbers once text messages are turned on',3500)}}catch(e){}};
  if($('rPrintFull'))$('rPrintFull').onclick=async()=>{const rr=blocksRows(lastRep.head,lastRep.blocks);const R=cfg.rcols||48;const bx=[{t:'='.repeat(R)}];lastRep.boxes.forEach(([k,v,sub])=>{bx.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1});if(sub)bx.push({t:pad('',sub,R)})});bx.push({t:'='.repeat(R)});rr.splice(1+3,0,...bx);try{await printRows(rr,'receipt');toast('Report printed ✓')}catch(e){fail(e)}}}
 function empHours(from,to){const es=load('maro.emps',[]),ps=load('maro.punches',[]).filter(x=>x.in>=from&&x.in<to);const rows=[];let all=0;
  const ids=[...new Set([...es.map(e=>e.id),...ps.map(x=>x.emp)])];
@@ -1771,7 +1776,8 @@ function queueReceipt(sale){const r=((sale.payments||[]).slice().reverse().find(
 let flushing=false;
 async function flushOutbox(){if(flushing||!cloudS)return;flushing=true;
  try{const ob=load('maro.outbox',[]);const sales=load('maro.sales',[]);
-  for(const m of ob.filter(m=>!m.sent&&(m.kind==='email'||m.kind==='gift'||(m.kind==='text'&&cfg.smsOn))&&m.tries<(m.kind==='text'?300:8))){const x0=sales.find(y=>y.id===m.saleId);if(!x0){m.tries=99;continue}const x={tab:tabFromSale(x0)};
+  for(const m of ob.filter(m=>!m.sent&&(m.kind==='email'||m.kind==='gift'||(m.kind==='text'&&cfg.smsOn))&&m.tries<(m.kind==='text'?300:8))){if(m.raw){m.tries++;try{const tk=await cloudToken();const r=await fetch(CLOUD.url+'/functions/v1/sms',{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},body:JSON.stringify({action:'send',to:m.to,text:m.raw})});const j=await r.json().catch(()=>({}));if(j.ok)m.sent=Date.now();else m.err=j.message||('HTTP '+r.status)}catch(e){m.err=e.message}continue}
+   const x0=sales.find(y=>y.id===m.saleId);if(!x0){m.tries=99;continue}const x={tab:tabFromSale(x0)};
    m.tries++;try{const tk=await cloudToken();const logo=EMAIL_LOGO;
     const r=await fetch(CLOUD.url+'/functions/v1/'+(m.kind==='text'?'sms':'receipt'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},
      body:JSON.stringify(m.kind==='gift'?(g=>({to:m.to,subject:'Your Maro Wood Grill Gift Certificate'+(g.no?' #'+g.no:'')+' · '+money(g.amt),text:'Maro Wood Grill Gift Certificate'+(g.no?' No. '+g.no:'')+' — '+money(g.amt)+'. Present this certificate at time of purchase.',html:giftHtml(g,x0.closed||Date.now()),logo:GC_LOGO,logoW:190}))(giftLines(x0)[m.gi]||{no:'',amt:0}):m.kind==='text'?{action:'send',to:m.to,text:smsText(x.tab)}:{to:m.to,subject:'Your receipt from Maro Wood Grill',text:receiptText(x.tab),html:receiptHtml(x0,x.tab),logo})});
