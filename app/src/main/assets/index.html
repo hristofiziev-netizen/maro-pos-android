@@ -220,7 +220,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.33</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.34</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1506,14 +1506,14 @@ function receiptHtml(sale,tab){const t=totals(tab),H=v=>esc(String(v)),M=v=>mone
  const when=fDT(sale.closed||Date.now()),where=tab.type==='To go'?'To go':'Table '+H(tab.table);
  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><style>:root{color-scheme:light only;supported-color-schemes:light only}</style></head><body style="margin:0;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff)"><div style="background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);padding:16px 8px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1816">
 <div style="max-width:460px;margin:0 auto;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);border-radius:18px;padding:20px 20px">
-<div style="text-align:center;margin-bottom:18px"><div style="margin-bottom:12px">__LOGO__</div><div style="color:#6b645d;font-size:14px;line-height:1.5">1915 S Coast Hwy · Laguna Beach, CA<br><a href="tel:+19497934044" style="color:#c8462a">(949) 793-4044</a> · <a href="https://www.marowoodgrill.com" style="color:#c8462a">marowoodgrill.com</a></div></div>
+<div style="text-align:center;margin-bottom:18px"><div style="margin-bottom:12px">__LOGO__</div><div style="color:#6b645d;font-size:14px;line-height:1.5">1915 S Coast Hwy · Laguna Beach, CA<br><a href="tel:+19497934044" style="color:#6b645d;text-decoration:none">(949) 793-4044</a> · <a href="https://www.marowoodgrill.com" style="color:#6b645d;text-decoration:none">www.marowoodgrill.com</a></div></div>
 <div style="height:1px;background:#e8e3dc;margin:0 0 18px"></div>
 <div style="text-align:center;color:#6b645d;font-size:14px;white-space:nowrap">${where}${tab.server?' · '+H(tab.server):''} · ${H(when)}</div>
 <div style="height:1px;background:#e8e3dc;margin:18px 0 6px"></div>
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${items}</table>
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;margin-top:10px">${sum}</table>
 ${pays?`<div style="height:1px;background:#e8e3dc;margin:18px 0 8px"></div><table width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${pays}</table>`:''}
-<div style="text-align:center;margin-top:20px;font-weight:700;color:#c8462a">Thank you for dining with us!</div>
+<div style="text-align:center;margin-top:20px;font-weight:700;color:#6b645d">Thank you for dining with us!</div>
 <div style="text-align:center;margin-top:18px;padding-top:18px;border-top:1px solid #e8e3dc"><div style="color:#6b645d;font-size:14px;margin-bottom:10px">Enjoyed your visit? Please consider leaving us a review on Google.</div><a href="https://search.google.com/local/writereview?placeid=ChIJ11fnsKfl3IARtOwP3V6I87M" style="text-decoration:none;display:block;font-size:34px;letter-spacing:6px;color:#f4b400;line-height:1.2;margin-bottom:12px">★★★★★</a><a href="https://search.google.com/local/writereview?placeid=ChIJ11fnsKfl3IARtOwP3V6I87M" style="display:inline-block;background:#1a1816;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 26px;border-radius:999px">Leave a review</a></div></div></div></body></html>`}
 function smsText(tab){const skip=/^(1915 South Coast|Laguna Beach|949\.793|www\.)/;
  const L=billRows(true,tab,34).filter(r=>!r.logo&&!r.qr&&r.t&&!/^-+$/.test(r.t)&&!skip.test(r.t.trim())).map(r=>r.t.trim().replace(/ {2,}/g,'  '));
