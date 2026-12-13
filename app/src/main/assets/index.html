@@ -233,7 +233,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.54</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.55</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -942,10 +942,10 @@ const tabFor=id=>Object.values(tabs).find(t=>t.type==='Dine in'&&String(t.table)
 function showFloor(){
  $('ftabs').innerHTML=PLANS.map((p,i)=>`<button class="${i===page?'on':''}" data-p="${i}">${p.name}</button>`).join('');
  $('plan').innerHTML=PLANS.map(P=>`<div class="page"><div class="plan" style="aspect-ratio:${P.w}/${P.h};width:min(100%,max(calc((100vh - 190px)*${P.w}/${P.h}),560px));--fs:${(P.size*0.3).toFixed(2)}cqw">`+P.tables.map(([id,x,y,r])=>{const t=tabFor(id);
-  return `<button class="tb${t?' busy':''}" data-t="${id}" style="${t?'background:'+ownerInfo(t).color+';':''}width:${P.size}%;left:${(x/P.w*100).toFixed(2)}%;top:${((y-P.y0)/P.h*100).toFixed(2)}%;--r:${r||0}deg"><span>${id}${t?`<small>$${Math.round(t.lines.reduce((a,l)=>a+lineTotal(l),0))}</small>`:''}</span></button>`}).join('')+'</div></div>').join('');
+  return `<button class="tb${t?' busy':''}" data-t="${id}" style="${t?'background:'+ownerInfo(t).color+';':''}width:${P.size}%;left:${(x/P.w*100).toFixed(2)}%;top:${((y-P.y0)/P.h*100).toFixed(2)}%;--r:${r||0}deg"><span>${id}${t&&seeAmt(t)?`<small>$${Math.round(t.lines.reduce((a,l)=>a+lineTotal(l),0))}</small>`:''}</span></button>`}).join('')+'</div></div>').join('');
  requestAnimationFrame(()=>{$('plan').scrollLeft=page*$('plan').clientWidth});
  empColors();const own={};Object.values(tabs).forEach(t=>{if(t&&t.lines&&t.lines.length){const o=ownerInfo(t);own[o.id]=o}});
- $('togo').innerHTML=(Object.keys(own).length?`<div class="legend">${Object.values(own).map(o=>`<span><i style="background:${o.color}"></i>${esc(o.name.split(' ')[0])}</span>`).join('')}</div>`:'')+Object.values(tabs).filter(t=>t.type==='To go'&&t.lines.length).map(t=>`<button class="pill" style="background:${ownerInfo(t).color};color:#fff" data-id="${esc(t.id)}">To go · ${t.lines.length} items · ${money(t.lines.reduce((a,l)=>a+lineTotal(l),0))}</button>`).join('');
+ $('togo').innerHTML=(Object.keys(own).length?`<div class="legend">${Object.values(own).map(o=>`<span><i style="background:${o.color}"></i>${esc(o.name.split(' ')[0])}</span>`).join('')}</div>`:'')+Object.values(tabs).filter(t=>t.type==='To go'&&t.lines.length).map(t=>`<button class="pill" style="background:${ownerInfo(t).color};color:#fff" data-id="${esc(t.id)}">To go · ${t.lines.length} items${seeAmt(t)?' · '+money(t.lines.reduce((a,l)=>a+lineTotal(l),0)):''}</button>`).join('');
  view('floor');
 }
 function setCourse(c){course=c;[...$('cbar').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===c));if(c===1)$('cbar').scrollLeft=0}
@@ -1017,6 +1017,7 @@ function ownerInfo(t){const o=ownerOf(t);if(o==='house')return{id:'house',name:'
 function askPin(title,p){return new Promise(r=>{$('askT').textContent=title;$('askP').innerHTML=`${esc(p)}<input id="askIn" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="margin-top:10px;font-size:24px;letter-spacing:6px;text-align:center">`;$('mAsk').classList.add('on');setTimeout(()=>{const a=$('askIn');if(a)a.focus()},50);
  const y=$('askYes'),oy=y.textContent;y.textContent='Open';const done=v=>{$('mAsk').classList.remove('on');$('askP').textContent='';y.textContent=oy;r(v)};
  $('askYes').onclick=()=>done($('askIn').value.trim());$('askNo').onclick=()=>done(null);$('askIn').onkeydown=e=>{if(e.key==='Enter')done($('askIn').value.trim())}})}
+function seeAmt(t){return !!(curUser&&curUser.mgr)||ownerInfo(t).id===(curUser?curUser.id:'house')}
 async function mayOpen(t){if(curUser&&curUser.mgr)return true;const me=curUser?curUser.id:'house',o=ownerInfo(t);if(o.id===me)return true;
  const v=await askPin((t.type==='To go'?'To go':'Table '+t.table)+' belongs to '+o.name,'Enter '+o.name.split(' ')[0]+'’s PIN or a manager PIN to open it.');if(v==null)return false;
  if(v===pins.admin||(o.pin&&v===o.pin))return true;toast('Wrong PIN — this table belongs to '+o.name,3000);return false}
