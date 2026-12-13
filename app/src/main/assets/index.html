@@ -218,7 +218,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.24</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.25</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -797,7 +797,7 @@ function billRows(paid,tab,R0){const cur=tab;
  rows.push({t:P(cur.taxExempt?'Sales tax (removed)':`Sales tax ${cfg.tax}%`,t.tax.toFixed(2))},{t:pad('TOTAL',money(t.grand),Math.floor(R/2)),big:1,b:1},{t:''});
  if(paid){(cur.payments||[]).forEach(p=>{rows.push({t:P(p.type+(p.last4?' xxxx'+p.last4:'')+(p.ref?' '+p.ref:''),money(p.amount))});if(p.tip)rows.push({t:P('  Tip',money(p.tip))});if(p.change)rows.push({t:P('  Change',money(p.change))})});
   if(t.tips)rows.push({t:P('TOTAL WITH TIP',money(t.grand+t.tips)),b:1});rows.push({t:''},{t:'PAID - THANK YOU',b:1,c:1})}
- else rows.push({t:P('Tip','____________')},{t:''},{t:P('Total','____________')},{t:''},{t:''},{t:P('Signature','____________________')},{t:''},{t:'Thank you!',b:1,c:1});
+ else{const pd=(cur.payments||[]).filter(p=>!p.reversed&&!p.tipOnly);if(pd.length){pd.forEach(p=>rows.push({t:P('Paid: '+p.type+(p.last4?' xxxx'+p.last4:''),'-'+money(p.amount))}));rows.push({t:pad('BALANCE DUE',money(Math.max(0,t.grand-pd.reduce((a,p)=>a+p.amount,0))),Math.floor(R/2)),big:1,b:1})}rows.push({t:''},{t:'Thank you!',b:1,c:1})}
  rows.push({t:'www.marowoodgrill.com',c:1});
  return rows}
 async function printBill(paid){const rows=billRows(paid,cur);
