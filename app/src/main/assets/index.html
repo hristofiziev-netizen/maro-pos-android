@@ -324,8 +324,8 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="acts5" id="miAct"><button data-x="NO">No</button><button data-x="ADD">Add</button><button data-x="SUB">Sub</button><button data-x="EXTRA">Extra</button><button data-x="ALLERGY" class="alg">Allergy</button></div>
   <div class="mirow2"><button id="miDos" hidden>Dressing on side</button><button id="miDM">Don't make</button></div>
   <div class="ing" id="miIng"></div>
-  <label class="lbl">Common allergens</label>
-  <div class="ing alg" id="miAlg"></div>
+  <label class="lbl" id="miAlgL" hidden>Common allergens</label>
+  <div class="ing alg" id="miAlg" hidden></div>
   <div style="display:flex;gap:8px;margin-top:10px"><input id="miOther" placeholder="Something else… (type, then tap Add)"><button id="miOtherAdd" style="background:var(--card);padding:0 16px;font-weight:700">Add</button></div>
   </div>
   <div class="chips" id="miMods"></div>
@@ -618,7 +618,7 @@ function renderTicket(){
 }
 
 let act='';
-function setAct(x){act=x;[...$('miAct').children].forEach(b=>b.classList.toggle('on',b.dataset.x===x))}
+function setAct(x){act=x;[...$('miAct').children].forEach(b=>b.classList.toggle('on',b.dataset.x===x));const al=x==='ALLERGY';$('miAlg').hidden=!al;$('miAlgL').hidden=!al}
 function drawMods(){if($('miDos'))$('miDos').classList.toggle('on',pending.mods.some(m=>m.t==='DOS'));$('miMods').innerHTML=pending.mods.map((m,i)=>`<button class="${m.a==='ALLERGY'?'r':''}" data-m="${i}">${esc(m.a==='ALLERGY'?'Allergy: '+m.t:m.a?m.a.charAt(0)+m.a.slice(1).toLowerCase()+' '+m.t:m.t)} ✕</button>`).join('')}
 function openItem(it,editIdx){
  const o=it[2]||{};const l=editIdx!=null?cur.lines[editIdx]:null;
