@@ -220,10 +220,10 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 @media(max-width:820px){.grid{overflow:visible}.qbar{top:0}}
 #modFab{position:fixed;left:12px;right:12px;bottom:96px;z-index:60;background:#1a1816;color:#fff;border-radius:14px;padding:0 18px;min-height:58px;font-size:18px;font-weight:700;box-shadow:0 8px 26px rgba(0,0,0,.5);display:flex;align-items:center;gap:12px;text-align:left;border:1px solid #3a3633;overflow:hidden}#modFab[hidden]{display:none}#modFab .fn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#modFab u{font-weight:800;text-underline-offset:4px;flex:none}#modFab.go::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--ember);transform-origin:left;animation:fabbar 4s linear forwards}@keyframes fabbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @media(min-width:821px){#modFab{right:392px;bottom:96px}}
-.vq{display:flex;align-items:center;gap:10px}.vq button{min-width:60px;min-height:56px;font-size:26px;font-weight:800;background:var(--card);border-radius:12px}.vq button[data-v="all"]{font-size:16px;margin-left:auto;padding:0 14px}.vq b{font-size:32px;min-width:44px;text-align:center}
-.item.lim{background:#f6c9c1!important;color:#3a1410!important}.item.lim span{color:#7a3a30!important}.item.lim .left{display:block;font-style:normal;font-weight:900;font-size:18px;margin-top:4px;color:#b3261e}.item.out{opacity:.55}.item.out .left{color:#5a1a14}
+.vq{display:flex;align-items:center;gap:10px}.vq button{min-width:60px;min-height:56px;font-size:26px;font-weight:800;background:var(--card);border-radius:12px}.vq button[data-v="all"],.vq button[data-v="none"]{font-size:15px;margin-left:auto;padding:0 12px}.vq b{font-size:32px;min-width:44px;text-align:center}
+.item.lim{background:#f6c9c1!important;color:#3a1410!important}.item.lim span{color:#7a3a30!important}.item.lim .left{display:block;font-style:normal;font-weight:900;font-size:18px;margin-top:4px;color:#b3261e}.item.out,.item.lim.out{background:#3a3836!important;color:#8d8781!important;opacity:1}.item.out span{color:#6f6a65!important}.item.out .left{color:#cfc8c0!important;font-size:15px;text-transform:uppercase;letter-spacing:.5px}
 .e86c{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.e86c button{background:var(--card);padding:0 16px;min-height:48px;font-weight:700;border-radius:12px}.e86c button.on{background:var(--ember);color:#fff}
-.e86i{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.e86i button{background:var(--card);min-height:72px;border-radius:14px;text-align:left;padding:10px 12px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.e86i button small{font-weight:800;color:var(--mute)}.e86i button.lim{background:#f6c9c1;color:#3a1410}.e86i button.lim small{color:#b3261e}
+.e86i{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.e86i button{background:var(--card);min-height:72px;border-radius:14px;text-align:left;padding:10px 12px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.e86i button small{font-weight:800;color:var(--mute)}.e86i button.lim{background:#f6c9c1;color:#3a1410}.e86i button.lim small{color:#b3261e}.e86i button.out{background:#3a3836;color:#8d8781}.e86i button.out small{color:#cfc8c0}
 </style>
 </head>
 <body>
@@ -233,7 +233,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.55</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.56</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -611,11 +611,11 @@ let fabT=null,fabLine=null,fabQ=1;
 const DEV=(()=>{let d=localStorage.getItem('maro.devid');if(!d){d='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);localStorage.setItem('maro.devid',d)}return d})();
 function e86(){return load('maro.86',{})}
 function left86(name){const it=e86()[name];if(!it)return null;const U=load('maro.86u',{});let used=0;Object.values(U).forEach(d=>{const x=d&&d[name];if(x&&x.at===it.at)used+=x.used||0});return Math.max(0,it.n-used)}
-function use86(name,q){const it=e86()[name];if(!it)return true;if(q>0){const lf=left86(name);if(lf<q){toast(lf?'Only '+lf+' '+name+' left':name+' is 86’d — none left',3000);return false}}
+function use86(name,q){const it=e86()[name];if(!it)return true;if(q>0){const lf=left86(name);if(lf<q){toast(lf?'Only '+lf+' '+name+' left':name+' is out of stock',3000);return false}}
  const U=load('maro.86u',{});const mine=U[DEV]=U[DEV]||{};const x=mine[name];mine[name]={at:it.at,used:Math.max(0,((x&&x.at===it.at)?x.used:0)+q)};save('maro.86u',U);return true}const NOFAB=/empanada/i;
 function showModFab(l,q){fabLine=l;fabQ=q||1;const f=$('modFab');f.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#3fbf6f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8"/></svg><span class="fn">'+esc((q>1?q+' × ':'')+l.name)+' added</span><u>Modify</u>';$('toast').style.display='none';f.hidden=false;f.classList.remove('go');void f.offsetWidth;f.classList.add('go');clearTimeout(fabT);fabT=setTimeout(hideModFab,4000)}
 function hideModFab(){clearTimeout(fabT);fabLine=null;$('modFab').hidden=true}
-function upd86(){if(!(cat>=0&&MENU[cat]&&!MENU[cat].group))return;const its=MENU[cat].items||[];$('grid').querySelectorAll('.item').forEach(b=>{const it=its[+b.dataset.i];if(!it)return;const lf=left86(it[0]);let em=b.querySelector('.left');b.classList.toggle('lim',lf!=null);b.classList.toggle('out',lf===0);if(lf==null){if(em)em.remove();return}if(!em){em=document.createElement('em');em.className='left';b.appendChild(em)}em.textContent=lf?lf+' left':'86’d'})}
+function upd86(){if(!(cat>=0&&MENU[cat]&&!MENU[cat].group))return;const its=MENU[cat].items||[];$('grid').querySelectorAll('.item').forEach(b=>{const it=its[+b.dataset.i];if(!it)return;const lf=left86(it[0]);let em=b.querySelector('.left');b.classList.toggle('lim',lf!=null);b.classList.toggle('out',lf===0);if(lf==null){if(em)em.remove();return}if(!em){em=document.createElement('em');em.className='left';b.appendChild(em)}em.textContent=lf?lf+' left':'Out of stock'})}
 function renderGrid(){renderGrid0();upd86();if(cat>=0&&MENU[cat]&&!MENU[cat].group)$('grid').insertAdjacentHTML('afterbegin',qbarHtml())}
 function renderGrid0(){
  if(cat<0||MENU[cat].group){const grp=cat<0?null:MENU[cat].c;$('grid').innerHTML='<div class="ctiles">'+MENU.map((m,i)=>(grp?m.parent!==grp:!!m.parent)?'':`<button class="ctile" data-c="${i}" style="background:${m.bg};color:${m.fg||'#fff'}">${esc(m.c)}</button>`).join('')+'</div>';return}
@@ -673,7 +673,7 @@ function openItem(it,editIdx){hideModFab();
  $('miLock').textContent=l&&l.bar?'Drink — no modifiers.':'Already sent to the kitchen — changes can’t be added. You can still move it.';
  $('miMove').style.display=l?'':'none';
  $('miAdd').textContent=l?(locked?'Done':'Save'):'Add to order';$('miRemove').style.display=l&&!l.sent?'':'none';
- if(!l&&left86(it[0])===0){toast(it[0]+' is 86’d — none left',3000);return}
+ if(!l&&left86(it[0])===0){toast(it[0]+' is out of stock',3000);return}
  $('mItem').classList.add('on');const bx=$('mItem').querySelector('.box');if(bx)bx.scrollTop=0;$('mItem').scrollTop=0;
 }
 $('miDM').onclick=()=>{const t="DON'T MAKE",i=pending.mods.findIndex(m=>m.t===t);i<0?pending.mods.push({a:'',t}):pending.mods.splice(i,1);$('miDM').classList.toggle('on',i<0);drawMods()};
@@ -1194,12 +1194,12 @@ $('adLock').onclick=()=>view('lock');
 let c86=-1;
 function draw86(){const cats=MENU.map((m,i)=>[m,i]).filter(([m])=>!m.open&&!m.group&&(m.items||[]).some(x=>x[1]!=null||x[0]));if(c86<0||!MENU[c86])c86=cats.length?cats[0][1]:-1;
  $('e86c').innerHTML=cats.map(([m,i])=>{const n=(m.items||[]).filter(x=>left86(x[0])!=null).length;return `<button data-c="${i}" class="${i===c86?'on':''}">${esc(m.c)}${n?' · '+n:''}</button>`}).join('');
- const its=c86>=0?(MENU[c86].items||[]):[];$('e86i').innerHTML=its.map((it,k)=>(it[0]==='---'||it[0].startsWith('## '))?'':(()=>{const lf=left86(it[0]);return `<button data-k="${k}" class="${lf!=null?'lim':''}">${esc(it[0])}<small>${lf==null?'No limit':lf?lf+' left':'86’d'}</small></button>`})()).join('')}
+ const its=c86>=0?(MENU[c86].items||[]):[];$('e86i').innerHTML=its.map((it,k)=>(it[0]==='---'||it[0].startsWith('## '))?'':(()=>{const lf=left86(it[0]);return `<button data-k="${k}" class="${lf===0?'out':lf!=null?'lim':''}">${esc(it[0])}<small>${lf==null?'In stock':lf?lf+' left':'Out of stock'}</small></button>`})()).join('')}
 $('e86c').onclick=e=>{const b=e.target.closest('button');if(!b)return;c86=+b.dataset.c;draw86()};
 $('e86i').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const it=MENU[c86].items[+b.dataset.k];const cur86=left86(it[0]);
- const n=await askCount(it[0],cur86==null?1:cur86);if(n===undefined)return;const E=e86();if(n===null)delete E[it[0]];else E[it[0]]={n,at:Date.now()};save('maro.86',E);draw86();toast(n===null?it[0]+': no limit':n?it[0]+': '+n+' left':it[0]+' is 86’d',2200)};
+ const n=await askCount(it[0],cur86==null?1:cur86);if(n===undefined)return;const E=e86();if(n===null)delete E[it[0]];else E[it[0]]={n,at:Date.now()};save('maro.86',E);draw86();toast(n===null?it[0]+' is back in stock':n?it[0]+': '+n+' left':it[0]+' is out of stock',2200)};
 function askCount(name,start){return new Promise(r=>{let n=Math.max(0,start);$('askT').textContent=name;
- const draw=()=>{$('askP').innerHTML=`<div style="margin-bottom:10px">How many are left to serve tonight? (0 = sold out)</div><div class="vq"><button data-v="-">−</button><b>${n}</b><button data-v="+">+</button><button data-v="none">No limit</button></div>`};draw();
+ const draw=()=>{$('askP').innerHTML=`<div style="margin-bottom:10px">How many are left to serve tonight? Set 0 for out of stock, or tap In stock to remove the count.</div><div class="vq"><button data-v="-">−</button><b>${n}</b><button data-v="+">+</button><button data-v="none">In stock (no count)</button></div>`};draw();
  let res;$('askP').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;if(v==='none'){res=null;done()}else{n=v==='-'?Math.max(0,n-1):Math.min(999,n+1);draw()}};
  const y=$('askYes'),oy=y.textContent;y.textContent='Save count';$('mAsk').classList.add('on');
  function done(){$('mAsk').classList.remove('on');$('askP').onclick=null;$('askP').textContent='';y.textContent=oy;r(res)}
