@@ -227,6 +227,22 @@ public class MainActivity extends Activity {
                 WebView w = portals.get(k); if (w != null) w.loadUrl("about:blank");
             });
         }
+        /** Runs a script in the platform page and hands the (string) result to window.portalEval(key, base64) in the POS. */
+        @JavascriptInterface
+        public void evalP(String k, String script) {
+            runOnUiThread(() -> {
+                WebView w = portals.get(k);
+                if (w == null) return;
+                w.evaluateJavascript(script, res -> {
+                    try {
+                        Object v = new org.json.JSONTokener(res == null ? "null" : res).nextValue();
+                        String str = v == null || v == org.json.JSONObject.NULL ? "" : v.toString();
+                        String b64 = Base64.encodeToString(str.getBytes("UTF-8"), Base64.NO_WRAP);
+                        web.evaluateJavascript("window.portalEval&&window.portalEval('" + k + "','" + b64 + "')", null);
+                    } catch (Exception ignored) { }
+                });
+            });
+        }
         /** Reads the page (url, visible text, html) and hands it to window.uberSnap(base64 json, key) in the POS. */
         @JavascriptInterface
         public void snapshotP(String k) {
