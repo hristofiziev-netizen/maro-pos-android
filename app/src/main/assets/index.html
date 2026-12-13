@@ -222,7 +222,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.36</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.37</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -544,7 +544,7 @@ const ING_DEFAULT={
  'Japanese Wagyu':['Grilled vegetables','Arugula salad','Potatoes'],
  'Organic Rotisserie Chicken':['Roasted vegetables','Potatoes'],
  'Salmon':['Roasted vegetables','Potatoes'],
- 'Maro\'s Burger':['Brioche bun','Bacon','White cheddar','Lettuce','Tomato','Red onions','Garlic aioli','Avocado','Potatoes'],
+ 'Maro\'s Burger':['Bun','Bacon','Cheese','Lettuce','Tomato','Red onions','Garlic aioli','Avocado','Potatoes'],
  'Estofado':['Carrots','Celery','Onions','Potatoes','Malbec reduction'],
  'Branzino':['Herbs','Olive oil','Roasted vegetables','Potatoes'],
  'Kids Pasta':['Parmesan'],
@@ -565,6 +565,8 @@ if(_mm&&!localStorage.getItem('maro.seed.pasta1')){try{MENU.forEach(m=>{const ki
 try{localStorage.setItem('maro.seed.pasta1','1')}catch(e){}
 if(_mm&&!localStorage.getItem('maro.seed.side1')){try{MENU.forEach(m=>(m.items||[]).forEach(it=>{if(Array.isArray(it)&&it[0]==='Side of'&&it[2]&&Array.isArray(it[2].sizes)&&!it[2].sizes.some(z=>/salad/i.test(z[0])))it[2].sizes.push(['Salad',it[2].sizes[0]?it[2].sizes[0][1]:it[1]])}));save('maro.menu',{menu:MENU,ing:ING})}catch(e){}}
 try{localStorage.setItem('maro.seed.side1','1')}catch(e){}
+if(_mm&&!localStorage.getItem('maro.seed.ing1')){try{Object.keys(ING).forEach(k=>{if(/burger/i.test(k)&&Array.isArray(ING[k]))ING[k]=[...new Set(ING[k].map(x=>/brioche/i.test(x)&&/bun/i.test(x)?'Bun':/cheddar/i.test(x)?'Cheese':x))]});save('maro.menu',{menu:MENU,ing:ING})}catch(e){}}
+try{localStorage.setItem('maro.seed.ing1','1')}catch(e){}
 
 let cfg=Object.assign({ip:'192.168.0.142',rip:'192.168.0.28',rcols:48,tax:7.75,svc:20,cols:40},load('maro.cfg',{}));
 let curUser=null;let tabs=load('maro.tabs',{});
