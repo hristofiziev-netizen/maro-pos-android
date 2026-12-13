@@ -208,6 +208,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .gq{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.gq button{background:var(--card);font-size:24px;font-weight:700;min-height:64px}.gq button:active{background:var(--ember)}
 .togo{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
 .rkind{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rkind button{min-height:84px;font-size:20px;font-weight:700;border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid transparent}.rkind button small{font-size:13px;font-weight:400;color:var(--mute)}.rkind button.on{border-color:var(--ember);background:rgba(217,71,43,.15)}
+#miDM.on{background:#c8462a!important;color:#fff!important;border-color:#c8462a!important}
 </style>
 </head>
 <body>
@@ -217,7 +218,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.23</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.24</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -314,6 +315,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div id="miMods2">
   <div id="miBody"></div>
   <button id="miDos" class="dos" hidden>DOS · Dressing on side</button>
+  <button id="miDM" class="dos" style="border-color:#e0533b;color:#ff8a7a">DON'T MAKE</button>
   <div class="acts5" id="miAct"><button data-x="NO">No</button><button data-x="ADD">Add</button><button data-x="SUB">Sub</button><button data-x="EXTRA">Extra</button><button data-x="ALLERGY" class="alg">Allergy</button></div>
   <div class="ing" id="miIng"></div>
   <label class="lbl">Common allergens</label>
@@ -616,13 +618,14 @@ function openItem(it,editIdx){
  $('miAlg').innerHTML=ALLERGENS.map(x=>`<button data-g="${esc(x)}" data-al="1">${esc(x)}</button>`).join('');
  const isSalad=/salad/i.test(it[0])||it[0]==='Hanger Steak'||MENU.some(m=>m.c==='Salads'&&(m.items||[]).some(x=>x[0]===it[0]));
  $('miDos').hidden=!isSalad;
- $('miOther').value='';setAct('');drawMods();
+ $('miOther').value='';setAct('');drawMods();$('miDM').classList.toggle('on',pending.mods.some(m=>m.t==="DON'T MAKE"));
  const locked=l&&(l.sent||l.bar);$('miMods2').style.display=locked?'none':'';$('miLock').hidden=!locked;
  $('miLock').textContent=l&&l.bar?'Drink — no modifiers.':'Already sent to the kitchen — changes can’t be added. You can still move it.';
  $('miMove').style.display=l?'':'none';
  $('miAdd').textContent=l?(locked?'Done':'Save'):'Add to order';$('miRemove').style.display=l&&!l.sent?'':'none';
  $('mItem').classList.add('on');
 }
+$('miDM').onclick=()=>{const t="DON'T MAKE",i=pending.mods.findIndex(m=>m.t===t);i<0?pending.mods.push({a:'',t}):pending.mods.splice(i,1);$('miDM').classList.toggle('on',i<0);drawMods()};
 $('miDos').onclick=()=>{const i=pending.mods.findIndex(m=>m.t==='DOS');i<0?pending.mods.push({a:'',t:'DOS'}):pending.mods.splice(i,1);drawMods()};
 $('miAct').onclick=e=>{const b=e.target.closest('button');if(b)setAct(b.dataset.x)};
 function addMod(t,forceAllergy,free){if(!t)return;if(!forceAllergy&&!free&&!act){toast('Tap No, Add, Sub, Extra or Allergy first');return}const a=forceAllergy?'ALLERGY':act;if(pending.mods.some(m=>m.a===a&&m.t===t))return;pending.mods.push({a,t});drawMods()}
@@ -776,7 +779,7 @@ $('send').onclick=async()=>{
   const half=Math.floor(W()/2);wrap(`${l.qty} x ${l.name}`,half).forEach((t,k)=>rows.push({t:(k?'    ':'')+t,big:1,b:1}));
   if(l.temp)rows.push({t:'  '+l.temp.toUpperCase(),b:1,big:1,red:1});
   l.addons.forEach(a=>wrap('  + '+a[0],half).forEach(t=>rows.push({t,b:1,big:1})));
-  (l.mods||[]).forEach(m=>{const al=m.a==='ALLERGY';wrap((al?'ALLERGY ':(m.a?m.a+' ':'* '))+m.t.toUpperCase(),half-2).forEach((t,k)=>rows.push({t:(k?'    ':'  ')+t,b:1,big:1,red:al?1:0}))});
+  (l.mods||[]).forEach(m=>{const dm=m.t==="DON'T MAKE",al=m.a==='ALLERGY'||dm;wrap((m.a==='ALLERGY'?'ALLERGY ':dm?'** ':(m.a?m.a+' ':'* '))+m.t.toUpperCase()+(dm?' **':''),half-2).forEach((t,k)=>rows.push({t:(k?'    ':'  ')+t,b:1,big:1,red:al?1:0}))});
   if(l.note)wrap((l.allergy?'!! ALLERGY: ':'  * ')+l.note,Math.floor(W()/2)).forEach(t=>rows.push({t,red:l.allergy||0,b:1,big:1}));
   rows.push({t:''})});
  if(cur.lines.some(l=>l.sent&&!l.bar))rows.push({t:'(Add-on to earlier order)',red:1});
