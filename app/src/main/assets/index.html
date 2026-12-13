@@ -216,7 +216,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.22</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.23</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1492,8 +1492,8 @@ function receiptHtml(sale,tab){const t=totals(tab),H=v=>esc(String(v)),M=v=>mone
  if(tips)sum+=row('Tip',M(tips));sum+=row('<b>Total</b>','<b>'+M(paidTot)+'</b>','font-size:18px;border-top:2px solid #1a1816;padding-top:12px');
  const pays=(tab.payments||[]).filter(p=>!p.reversed).map(p=>`<tr><td style="padding:6px 0"><span style="display:inline-block;border:1px solid #ddd;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;color:#1a3d8f;margin-right:8px">${H(p.cardType||p.type)}</span>${p.type==='Card'?'Card':H(p.type)}${p.last4?' •••• '+H(p.last4):''}${p.tipOnly?' (extra tip)':''}</td><td align="right" style="padding:6px 0">${M((p.amount||0)+(p.tip||0))}</td></tr>`+(p.authCode?`<tr><td colspan="2" style="color:#8a837b;font-size:13px;padding:0 0 6px">Auth code: ${H(p.authCode)}</td></tr>`:'')).join('');
  const when=fDT(sale.closed||Date.now()),where=tab.type==='To go'?'To go':'Table '+H(tab.table);
- return `<div style="background:#f4f1ec;padding:24px 12px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1816">
-<div style="max-width:460px;margin:0 auto;background:#fff;border-radius:18px;padding:26px 24px">
+ return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><style>:root{color-scheme:light only;supported-color-schemes:light only}</style></head><body style="margin:0;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff)"><div style="background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);padding:16px 8px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1a1816">
+<div style="max-width:460px;margin:0 auto;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff);border-radius:18px;padding:20px 20px">
 <div style="text-align:center;margin-bottom:18px"><div style="margin-bottom:12px">__LOGO__</div><div style="color:#6b645d;font-size:14px;line-height:1.5">1915 S Coast Hwy · Laguna Beach, CA 92651<br><a href="tel:+19497934044" style="color:#c8462a">(949) 793-4044</a> · <a href="https://www.marowoodgrill.com" style="color:#c8462a">marowoodgrill.com</a></div></div>
 <div style="height:1px;background:#e8e3dc;margin:0 0 18px"></div>
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:40px;font-weight:800;letter-spacing:-1px">${M(paidTot)}</td><td align="right" style="color:#8a837b;font-size:14px;line-height:1.4">${where}${tab.server?'<br>Server: '+H(tab.server):''}<br>${H(when)}</td></tr></table>
@@ -1502,7 +1502,7 @@ function receiptHtml(sale,tab){const t=totals(tab),H=v=>esc(String(v)),M=v=>mone
 <table width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;margin-top:10px">${sum}</table>
 ${pays?`<div style="height:1px;background:#e8e3dc;margin:18px 0 8px"></div><table width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${pays}</table>`:''}
 <div style="text-align:center;margin-top:20px;font-weight:700;color:#c8462a">Thank you for dining with us!</div>
-<div style="text-align:center;margin-top:18px;padding-top:18px;border-top:1px solid #e8e3dc"><div style="color:#6b645d;font-size:14px;margin-bottom:10px">Enjoyed your visit? Please consider leaving us a review on Google.</div><a href="https://search.google.com/local/writereview?placeid=ChIJ11fnsKfl3IARtOwP3V6I87M" style="text-decoration:none;display:block;font-size:34px;letter-spacing:6px;color:#f4b400;line-height:1.2;margin-bottom:12px">★★★★★</a><a href="https://search.google.com/local/writereview?placeid=ChIJ11fnsKfl3IARtOwP3V6I87M" style="display:inline-block;background:#1a1816;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 26px;border-radius:999px">Leave a review</a></div></div></div>`}
+<div style="text-align:center;margin-top:18px;padding-top:18px;border-top:1px solid #e8e3dc"><div style="color:#6b645d;font-size:14px;margin-bottom:10px">Enjoyed your visit? Please consider leaving us a review on Google.</div><a href="https://search.google.com/local/writereview?placeid=ChIJ11fnsKfl3IARtOwP3V6I87M" style="text-decoration:none;display:block;font-size:34px;letter-spacing:6px;color:#f4b400;line-height:1.2;margin-bottom:12px">★★★★★</a><a href="https://search.google.com/local/writereview?placeid=ChIJ11fnsKfl3IARtOwP3V6I87M" style="display:inline-block;background:#1a1816;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 26px;border-radius:999px">Leave a review</a></div></div></div></body></html>`}
 function smsText(tab){const skip=/^(1915 South Coast|Laguna Beach|949\.793|www\.)/;
  const L=billRows(true,tab,34).filter(r=>!r.logo&&!r.qr&&r.t&&!/^-+$/.test(r.t)&&!skip.test(r.t.trim())).map(r=>r.t.trim().replace(/ {2,}/g,'  '));
  return 'Maro Wood Grill receipt\n'+L.join('\n')+'\nQuestions? 949-793-4044. Reply STOP to opt out.'}
