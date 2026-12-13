@@ -222,7 +222,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.40</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.41</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1524,24 +1524,53 @@ function syLocal(){const m={};
 async function syFetch(path,opt){const tk=await cloudToken();const r=await fetch(CLOUD.url+'/rest/v1/'+path,Object.assign({},opt||{},{headers:Object.assign({apikey:CLOUD.key,Authorization:'Bearer '+tk,'Content-Type':'application/json'},(opt&&opt.headers)||{})}));
  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.message||('HTTP '+r.status))}return r.status===204?null:r.json().catch(()=>null)}
 const rawSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-async function syPush(st){const loc=syLocal(),up=[];
+async function syPush(st){try{syStampTabs()}catch(e){}const loc=syLocal(),up=[];
  for(const [id,r] of Object.entries(loc)){const h=syHash(r.data);if(st.h[id]!==h){up.push({id,kind:r.kind,data:r.data,deleted:false});st.h[id]=h}}
  for(const id of Object.keys(st.h))if(!loc[id]){up.push({id,kind:id.split(':')[0],data:{},deleted:true});delete st.h[id]}
  for(let i=0;i<up.length;i+=200)await syFetch('records?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(up.slice(i,i+200))});
  return up.length}
-function syApply(rows,st){let floor=false,menu=false,emps=false;const C={};const get=k=>C[k]||(C[k]=load(k,k==='maro.tabs'?{}:[]));
- const editing=document.body.dataset.v==='order'&&cur?'tab:'+cur.id:'';
+/* tabs merge line by line, so two devices can add to the same check at the same time */
+const TABSKIP={lines:1,payments:1,gone:1,seen:1,hu:1,hs:1,v2:1,voids:1};
+function syStampTabs(){const now=Date.now();
+ Object.values(tabs).forEach(t=>{if(!t||!Array.isArray(t.lines))return;
+  t.lines.forEach((l,i)=>{if(!l.lid)l.lid=t.v2?'l'+now.toString(36)+Math.random().toString(36).slice(2,7):'g'+syHash([t.id,i,l.name,l.price]).replace(/[^0-9a-z]/gi,'');
+   const {u,_s,lid,...rest}=l;const sg=syHash(rest);if(l._s!==sg){l._s=sg;l.u=now}});
+  t.v2=1;const cl=t.lines.map(l=>l.lid);t.gone=t.gone||{};(t.seen||[]).forEach(x=>{if(!cl.includes(x))t.gone[x]=now});t.seen=cl;
+  const h={};Object.keys(t).forEach(k=>{if(!TABSKIP[k])h[k]=t[k]});const hs=syHash(h);if(t.hs!==hs){t.hs=hs;t.hu=now}});
+ rawSave('maro.tabs',tabs)}
+function syMergeTab(L,R){const g=Object.assign({},R.gone||{},L.gone||{});const m={},order=[];
+ (L.lines||[]).forEach(l=>{if(!m[l.lid])order.push(l.lid);m[l.lid]=l});
+ (R.lines||[]).forEach(r=>{if(!m[r.lid]){order.push(r.lid);m[r.lid]=r}else if((r.u||0)>(m[r.lid].u||0))m[r.lid]=r});
+ const lines=order.filter(id=>!g[id]).map(id=>m[id]);
+ const pk=p=>(p.ts||'')+'|'+p.type+'|'+p.amount;const pm={};[...(L.payments||[]),...(R.payments||[])].forEach(p=>{const k=pk(p);if(!pm[k]||(p.reversed&&!pm[k].reversed))pm[k]=p});
+ const vm={};[...(L.voids||[]),...(R.voids||[])].forEach(v=>{vm[JSON.stringify(v)]=v});
+ const base=(R.hu||0)>(L.hu||0)?R:L;
+ return Object.assign({},base,{lines,payments:Object.values(pm).sort((a,b)=>(a.ts||0)-(b.ts||0)),voids:Object.values(vm),gone:g,seen:lines.map(l=>l.lid),v2:1})}
+function syExtras(id,base,sale){const paid=new Set(((sale&&sale.tab&&sale.tab.lines)||[]).map(l=>l.lid).filter(Boolean));const g=base.gone||{};
+ const ex=(base.lines||[]).filter(l=>l.lid&&!paid.has(l.lid)&&!g[l.lid]);if(!ex.length)return null;
+ const nid=id+'r';const T=tabs[nid]||{id:nid,table:base.table,guests:base.guests,server:base.server,type:base.type,lines:[],payments:[],opened:Date.now(),v2:1};
+ ex.forEach(l=>{if(!T.lines.some(x=>x.lid===l.lid))T.lines.push(JSON.parse(JSON.stringify(l)))});T.seen=T.lines.map(l=>l.lid);tabs[nid]=T;
+ toast((base.type==='To go'?'To go':'Table '+base.table)+': '+ex.length+' item'+(ex.length>1?'s were':' was')+' added after it was paid · kept on a new check',5000);return T}
+function syApply(rows,st){let floor=false,menu=false,emps=false,tabsCh=false;const C={};const get=k=>C[k]||(C[k]=load(k,[]));
+ const editing=document.body.dataset.v==='order'&&cur?cur.id:null;
+ const rank=r=>r.kind!=='tab'?0:r.deleted?2:1;rows=rows.slice().sort((a,b)=>rank(a)-rank(b));
  for(const row of rows){const id=row.id,kind=row.kind;
-  if(row.deleted){if(!(id in st.h)&&!syLocal()[id])continue;}
-  else if(st.h[id]===syHash(row.data))continue;
-  if(id===editing){if(row.deleted){toast('This table was closed on another device',3500);delete tabs[cur.id];cur=blank();setTimeout(showFloor,50)}else{st.h[id]='stale';continue}}
-  if(kind==='tab'){const T=get('maro.tabs'),k=id.slice(4);if(row.deleted)delete T[k];else T[k]=row.data;floor=true}
-  else if(kind==='doc'){if(id==='doc:menu'&&!row.deleted){rawSave('maro.menu',row.data);menu=true}if(id==='doc:pins'&&!row.deleted){rawSave('maro.pins',row.data);pins=Object.assign({pos:'3333',admin:'1111'},row.data)}}
-  else{const d=SY.arr.find(a=>a[1]===kind);if(!d)continue;const A=get(d[0]),key=id.slice(kind.length+1),i=A.findIndex(x=>x&&String(d[2](x))===key);
-   if(row.deleted){if(i>=0)A.splice(i,1)}else if(i>=0)A[i]=row.data;else A.push(row.data);if(kind==='emp')emps=true;if(kind==='sale')floor=true}
-  if(row.deleted)delete st.h[id];else st.h[id]=syHash(row.data)}
- Object.entries(C).forEach(([k,v])=>rawSave(k,v));
- if(C['maro.tabs']){const keep=editing&&tabs[cur.id];tabs=load('maro.tabs',{});if(keep)tabs[cur.id]=cur}
+  if(kind!=='tab'){
+   if(row.deleted){if(!(id in st.h)&&!syLocal()[id])continue}else if(st.h[id]===syHash(row.data))continue;
+   if(kind==='doc'){if(id==='doc:menu'&&!row.deleted){rawSave('maro.menu',row.data);menu=true}if(id==='doc:pins'&&!row.deleted){rawSave('maro.pins',row.data);pins=Object.assign({pos:'3333',admin:'1111'},row.data)}}
+   else{const d=SY.arr.find(a=>a[1]===kind);if(!d)continue;const A=get(d[0]),key=id.slice(kind.length+1),i=A.findIndex(x=>x&&String(d[2](x))===key);
+    if(row.deleted){if(i>=0)A.splice(i,1)}else if(i>=0)A[i]=row.data;else A.push(row.data);if(kind==='emp')emps=true;if(kind==='sale')floor=true;rawSave(d[0],A)}
+   if(row.deleted)delete st.h[id];else st.h[id]=syHash(row.data);continue}
+  const tid=id.slice(4),L=tabs[tid];
+  if(!row.deleted){if(st.h[id]===syHash(row.data))continue;
+   const sale=load('maro.sales',[]).find(x=>x.id===tid);
+   if(sale&&!tabs[tid]){const T=syExtras(tid,row.data,sale);st.h[id]='closed';tabsCh=true;if(T&&editing===tid){cur=T;renderTicket()}continue}
+   if(L){const M=syMergeTab(L,row.data);Object.keys(L).forEach(k=>delete L[k]);Object.assign(L,M)}else tabs[tid]=row.data;
+   st.h[id]=syHash(row.data);tabsCh=true;if(editing===tid)renderTicket();continue}
+  delete st.h[id];if(!L)continue;
+  const sale=load('maro.sales',[]).find(x=>x.id===tid);delete tabs[tid];tabsCh=true;const T=sale?syExtras(tid,L,sale):null;
+  if(editing===tid){if(T){cur=T;renderTicket()}else{toast('This table was closed on another device',3500);cur=blank();setTimeout(showFloor,50)}}}
+ if(tabsCh){rawSave('maro.tabs',tabs);floor=true}
  if(menu){const mm=load('maro.menu',null);if(mm&&mm.menu){MENU.splice(0,MENU.length,...mm.menu);Object.keys(ING).forEach(k=>delete ING[k]);Object.assign(ING,mm.ing||{});if(cat>=MENU.length)cat=-1;try{renderCats();renderGrid()}catch(e){}}}
  if(emps)syEmpFix();
  if(floor&&document.body.dataset.v==='floor')showFloor()}
