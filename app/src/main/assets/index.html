@@ -227,7 +227,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.45</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.46</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -801,7 +801,8 @@ $('send').onclick=async()=>{
  if(!cur.table&&cur.type==='Dine in'){toast('Enter a table number first');$('tbl').focus();return}
  const rows=[{t:pad(now(),cur.guests?`Guests: ${cur.guests}`:'No covers')},...(cur.server?[{t:`Server: ${cur.server}`}]:[]),{t:''},{t:cur.type==='To go'?'** TO GO **':'TABLE '+cur.table,big:1,b:1,c:1},{t:'-'.repeat(W())}];
  items.sort((a,b)=>(a.course||1)-(b.course||1));let prevC=0;
- items.forEach(l=>{const c=l.course||1;if(prevC&&c!==prevC)rows.push({t:'='.repeat(W()),b:1},{t:''});prevC=c;
+ const tk=[];items.forEach(l=>{const k=JSON.stringify([l.course||1,l.name,l.temp||'',l.addons||[],(l.mods||[]).map(m=>[m.a,m.t]),l.note||'',!!l.allergy]);const g=tk.find(x=>x.k===k);if(g)g.l.qty+=l.qty;else tk.push({k,l:Object.assign({},l)})});
+ tk.map(x=>x.l).forEach(l=>{const c=l.course||1;if(prevC&&c!==prevC)rows.push({t:'='.repeat(W()),b:1},{t:''});prevC=c;
   const half=Math.floor(W()/2);wrap(`${l.qty} x ${l.name}`,half).forEach((t,k)=>rows.push({t:(k?'    ':'')+t,big:1,b:1}));
   if(l.temp)rows.push({t:'  '+l.temp.toUpperCase(),b:1,big:1,red:1});
   l.addons.forEach(a=>wrap('  + '+a[0],half).forEach(t=>rows.push({t,b:1,big:1})));
