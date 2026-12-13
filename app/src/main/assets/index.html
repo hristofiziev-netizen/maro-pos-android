@@ -207,6 +207,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .tb.busy{background:var(--ember);color:#fff}
 .gq{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.gq button{background:var(--card);font-size:24px;font-weight:700;min-height:64px}.gq button:active{background:var(--ember)}
 .togo{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
+.rkind{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rkind button{min-height:84px;font-size:20px;font-weight:700;border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid transparent}.rkind button small{font-size:13px;font-weight:400;color:var(--mute)}.rkind button.on{border-color:var(--ember);background:rgba(217,71,43,.15)}
 </style>
 </head>
 <body>
@@ -233,9 +234,13 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="aback" id="aBack" hidden><button class="backb" id="aBackBtn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><h2 id="aTitle"></h2></div>
   <div class="atabs" id="atabs" hidden><button data-t="rep" class="on">Reports</button><button data-t="ts">Timesheets</button><button data-t="emp">Employees</button><button data-t="chk">Checks</button><button data-t="menu">Menu</button><button data-t="tax">Taxes</button></div>
   <div class="apane" id="pRep">
-    <button class="big" id="rToday">Run today's report</button>
+    <div style="font-size:15px;color:var(--mute);margin:2px 0 8px">1. Choose the report</div>
+    <div class="rkind" id="rKind"><button data-k="short" class="on">Short report<small>Sales, tips, covers, labor, hours</small></button><button data-k="full">Full report<small>Everything, with details</small></button></div>
+    <div style="font-size:15px;color:var(--mute);margin:16px 0 8px">2. Pick the dates</div>
+    <button class="big" id="rToday">Today</button>
     <div class="rng"><button data-r="yday">Yesterday</button><button data-r="week">This week</button><button data-r="lweek">Last week</button><button data-r="month">This month</button><button data-r="year">This year</button>
       <div><label for="rFrom">From</label><input type="date" id="rFrom"></div><div><label for="rTo">To</label><input type="date" id="rTo"></div><button data-r="custom">Run</button></div>
+    <div style="font-size:15px;color:var(--mute);margin:6px 0 0" id="rStep3" hidden>3. Check it, then print</div>
     <div id="rOut"></div>
   </div>
   <div class="apane" id="pTs" hidden>
@@ -1148,12 +1153,13 @@ function runReport(from,to,title){const sales=load('maro.sales',[]).filter(x=>x.
   ['EMPLOYEE HOURS',empHours(from,to)]];
  lastRep={head,blocks,emp:empHours(from,to)};
  lastRep.boxes=[['Total sales',money(r.net)],['House accounts',money(Object.values(r.house).reduce((a,h)=>a+h.t,0))],['Tips',money(r.tips)],['Covers',String(r.covers)],['Check average',money(avg)],['Labor',money(lab.cost),r.net?(lab.cost/r.net*100).toFixed(1)+'% of sales · '+hfmt(lab.hrs):hfmt(lab.hrs)]];
- $('rOut').innerHTML=`<div class="boxes">${lastRep.boxes.map(([k,v,sub])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b>${sub?`<small style="margin-top:2px">${esc(sub)}</small>`:''}</div>`).join('')}</div>`+blocksHtml(head,blocks)+(r.checks?'':'<p style="color:var(--mute)">No closed checks in this period yet. Sales are recorded when a table is closed.</p>')+'<button class="big" id="rPrint" style="margin-top:14px;min-height:64px;font-size:20px">Print short report</button><button class="big" id="rPrintFull" style="margin-top:10px;min-height:56px;font-size:18px;background:var(--card)">Print full report</button>';
- $('rPrint').onclick=async()=>{const R=cfg.rcols||48;const H=lastRep.head;const rr=[{t:H[0],big:1,b:1},...H.slice(1).map(t=>({t})),{t:'='.repeat(R)}];
+ const isShort=repKind==='short';$('rStep3').hidden=false;
+ $('rOut').innerHTML=`<div class="boxes">${lastRep.boxes.map(([k,v,sub])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b>${sub?`<small style="margin-top:2px">${esc(sub)}</small>`:''}</div>`).join('')}</div>`+(isShort?blocksHtml(head,[['EMPLOYEE HOURS',lastRep.emp]]):blocksHtml(head,blocks))+(r.checks?'':'<p style="color:var(--mute)">No closed checks in this period yet. Sales are recorded when a table is closed.</p>')+`<button class="big" id="${isShort?'rPrint':'rPrintFull'}" style="margin-top:14px;min-height:64px;font-size:20px">${isShort?'Print short report':'Print full report'}</button>`;
+ if($('rPrint'))$('rPrint').onclick=async()=>{const R=cfg.rcols||48;const H=lastRep.head;const rr=[{t:H[0],big:1,b:1},...H.slice(1).map(t=>({t})),{t:'='.repeat(R)}];
   lastRep.boxes.forEach(([k,v,sub])=>{rr.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1});if(sub)rr.push({t:pad('',sub,R)})});rr.push({t:'='.repeat(R)});
   rr.push({t:'EMPLOYEE HOURS',b:1},{t:'-'.repeat(R)});lastRep.emp.forEach(([k,v,bold])=>rr.push(bold?{t:pad(k,v,R),b:1}:{t:pad(k,v,R)}));rr.push({t:'-'.repeat(R)});
   try{await printRows(rr,'receipt');toast('Short report printed ✓')}catch(e){fail(e)}};
- $('rPrintFull').onclick=async()=>{const rr=blocksRows(lastRep.head,lastRep.blocks);const R=cfg.rcols||48;const bx=[{t:'='.repeat(R)}];lastRep.boxes.forEach(([k,v,sub])=>{bx.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1});if(sub)bx.push({t:pad('',sub,R)})});bx.push({t:'='.repeat(R)});rr.splice(1+3,0,...bx);try{await printRows(rr,'receipt');toast('Report printed ✓')}catch(e){fail(e)}}}
+ if($('rPrintFull'))$('rPrintFull').onclick=async()=>{const rr=blocksRows(lastRep.head,lastRep.blocks);const R=cfg.rcols||48;const bx=[{t:'='.repeat(R)}];lastRep.boxes.forEach(([k,v,sub])=>{bx.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1});if(sub)bx.push({t:pad('',sub,R)})});bx.push({t:'='.repeat(R)});rr.splice(1+3,0,...bx);try{await printRows(rr,'receipt');toast('Report printed ✓')}catch(e){fail(e)}}}
 function empHours(from,to){const es=load('maro.emps',[]),ps=load('maro.punches',[]).filter(x=>x.in>=from&&x.in<to);const rows=[];let all=0;
  const ids=[...new Set([...es.map(e=>e.id),...ps.map(x=>x.emp)])];
  ids.forEach(id=>{const e=es.find(y=>y.id===id)||{name:'Unknown'};const mine=ps.filter(x=>x.emp===id).sort((a,b)=>a.in-b.in);
@@ -1173,6 +1179,8 @@ function shiftReport(s,emp){const end=s.out||Date.now();
  const cashSales=r.pay.Cash?r.pay.Cash.t:0,ncTips=sales.filter(x=>x.payment&&x.payment!=='Cash').reduce((a,x)=>a+(x.tip||0),0);
  return {head,blocks:[['SHIFT DETAILS',[['Clocked in',fDT(s.in)],['Clocked out',s.out?fDT(s.out):'Still clocked in'],['Checks closed',String(r.checks)],['Total paid hours',hfmt(shiftHrs(s.out?s:Object.assign({},s,{out:Date.now()})))]]],
   ['TIP DETAILS',[['Cash sales',money(cashSales)],['Non-cash tips',money(ncTips)]]],...salesBlocks(r).slice(0,2)]}}
+let repKind='short';
+$('rKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;repKind=b.dataset.k;[...$('rKind').children].forEach(x=>x.classList.toggle('on',x===b));$('rOut').innerHTML='';$('rStep3').hidden=true};
 $('rToday').onclick=()=>{const d=dayStart(Date.now());runReport(d,addDays(d,1),'Daily report')};
 $('pRep').querySelector('.rng').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=Date.now(),d=dayStart(t),r=b.dataset.r;const D=new Date(d);
  if(r==='yday')runReport(addDays(d,-1),d,'Daily report');
