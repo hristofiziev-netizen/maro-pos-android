@@ -222,7 +222,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.38</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.39</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1548,7 +1548,7 @@ async function syPull(st){let n=0;for(let loop=0;loop<20;loop++){const since=st.
 let syBusy=false;
 window.syncTick=async function(){if(syBusy||!cloudS)return;syBusy=true;const S=window.__sync=window.__sync||{};
  try{const st=syState();await syPush(st);rawSave('maro.sync',st);await syPull(st);rawSave('maro.sync',st);await syPush(st);rawSave('maro.sync',st);S.at=Date.now();S.err=''}
- catch(e){S.err=String(e.message||e).slice(0,80)}finally{syBusy=false}};
+ catch(e){S.err=String(e.message||e).slice(0,80)}finally{syBusy=false;try{if($('mSet').classList.contains('on'))drawCloud()}catch(e){}}};
 setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 
 /* ---------- receipt outbox: email now, text later ---------- */
