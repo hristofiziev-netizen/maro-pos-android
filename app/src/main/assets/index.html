@@ -218,6 +218,8 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 #newGo,#flClock,#lockBtn{white-space:nowrap}#flClock{padding:0 14px;display:flex;align-items:center;justify-content:center}#flClock[hidden]{display:none}
 .qbar{grid-column:1/-1;position:sticky;top:-14px;z-index:4;margin:-14px -14px 0;padding:10px 14px;background:#161514;border-bottom:1px solid #333;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}.qbar button{min-height:48px;font-size:20px;font-weight:800;background:var(--card);border-radius:10px;padding:0}.qbar button.on{background:var(--ember);color:#fff}
 @media(max-width:820px){.grid{overflow:visible}.qbar{top:0}}
+#modFab{position:fixed;right:16px;bottom:110px;z-index:60;background:#f3efe8;color:#1a1816;border-radius:16px;padding:12px 18px;min-height:0;font-size:19px;font-weight:800;box-shadow:0 8px 26px rgba(0,0,0,.45);max-width:60vw;text-align:left;line-height:1.15}#modFab small{display:block;font-size:13px;font-weight:600;color:#6b645d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#modFab.go::after{content:"";position:absolute;left:12px;right:12px;bottom:5px;height:3px;border-radius:2px;background:var(--ember);transform-origin:left;animation:fabbar 4s linear forwards}@keyframes fabbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(min-width:821px){#modFab{right:396px;bottom:100px}}
 </style>
 </head>
 <body>
@@ -227,7 +229,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.49</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.50</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -296,6 +298,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
     <button class="pill backb" id="openTabs" aria-label="Back to floor"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
   </header>
   <nav class="cats" id="cats"></nav>
+  <button id="modFab" hidden></button>
   <main class="grid" id="grid"></main>
   <div class="coursebar" id="cbar"><button data-c="1">*****<small>Course 1</small></button><button data-c="2">******<small>Course 2</small></button><button data-c="3">*******<small>Course 3</small></button><button data-c="4" class="cx">********<small>Course 4</small></button><button data-c="5" class="cx">*********<small>Course 5</small></button><button data-c="6" class="cx">**********<small>Course 6</small></button><button data-c="7" class="cx">***********<small>Course 7</small></button><button data-c="8" class="cx">************<small>Course 8</small></button></div>
   <aside class="ticket">
@@ -593,6 +596,9 @@ function renderCats(){const m=MENU[cat];$('cats').style.display=cat<0?'none':'';
 let qtyNext=1;
 function qbarHtml(){return '<div class="qbar" id="qbar">'+[1,2,3,4,5,6,7,8,9].map(n=>`<button data-q="${n}" class="${n===qtyNext?'on':''}">${n}</button>`).join('')+'</div>'}
 function setQty(n){qtyNext=n;const q=$('qbar');if(q)[...q.children].forEach(b=>b.classList.toggle('on',+b.dataset.q===n))}
+let fabT=null,fabLine=null;
+function showModFab(l){fabLine=l;const f=$('modFab');f.innerHTML='Modify<small>'+esc(l.name)+'</small>';f.hidden=false;f.classList.remove('go');void f.offsetWidth;f.classList.add('go');clearTimeout(fabT);fabT=setTimeout(hideModFab,4000)}
+function hideModFab(){clearTimeout(fabT);fabLine=null;$('modFab').hidden=true}
 function renderGrid(){renderGrid0();if(cat>=0&&MENU[cat]&&!MENU[cat].group)$('grid').insertAdjacentHTML('afterbegin',qbarHtml())}
 function renderGrid0(){
  if(cat<0||MENU[cat].group){const grp=cat<0?null:MENU[cat].c;$('grid').innerHTML='<div class="ctiles">'+MENU.map((m,i)=>(grp?m.parent!==grp:!!m.parent)?'':`<button class="ctile" data-c="${i}" style="background:${m.bg};color:${m.fg||'#fff'}">${esc(m.c)}</button>`).join('')+'</div>';return}
@@ -626,7 +632,8 @@ function renderTicket(){
 let act='';
 function setAct(x){act=x;[...$('miAct').children,$('miLight')].forEach(b=>b.classList.toggle('on',b.dataset.x===x));const al=x==='ALLERGY';$('miAlg').hidden=!al;$('miAlgL').hidden=!al}
 function drawMods(){if($('miDos'))$('miDos').classList.toggle('on',pending.mods.some(m=>m.t==='DOS'));$('miSos').classList.toggle('on',pending.mods.some(m=>m.t==='SOS'));$('miMods').innerHTML=pending.mods.map((m,i)=>`<button class="${m.a==='ALLERGY'?'r':''}" data-m="${i}">${esc(m.a==='ALLERGY'?'Allergy: '+m.t:m.a?m.a.charAt(0)+m.a.slice(1).toLowerCase()+' '+m.t:m.t)} ✕</button>`).join('')}
-function openItem(it,editIdx){
+$('modFab').onclick=()=>{const l=fabLine;hideModFab();if(!l)return;const i=cur.lines.indexOf(l);if(i<0||l.sent){toast('That item was already sent or removed');return}openItem(findItem(l.base||l.name),i)};
+function openItem(it,editIdx){hideModFab();
  const o=it[2]||{};const l=editIdx!=null?cur.lines[editIdx]:null;
  pending={name:it[0],base:it[0],price:it[1],temp:l?l.temp:'',addons:l?l.addons.slice():[],mods:l?(l.mods||[]).slice():[],o,edit:editIdx,size:l?'x':''};
  if(l&&l.note&&!(l.mods||[]).length)pending.mods.push({a:l.allergy?'ALLERGY':'',t:l.note});
@@ -686,7 +693,7 @@ $('grid').onclick=e=>{const qb=e.target.closest('[data-q]');if(qb){setQty(+qb.da
  if(t){const m=MENU[+t.dataset.c];if(m.open){openCustom(m.open);return}cat=+t.dataset.c;renderCats();renderGrid();return}
  const b=e.target.closest('.item');if(!b)return;const it=MENU[cat].items[b.dataset.i];if(it[1]==null){openCustom('food');$('oTitle').textContent=it[0];$('oName').value=it[0];setTimeout(()=>$('oPrice').focus(),60);return}
  const o=it[2]||{};if(o.wine){openWine(it);return}
- if(!o.temp&&!o.sizes&&!o.addons&&!o.truffle&&!o.sauce){const q=qtyNext;cur.lines.push({name:it[0],base:it[0],mods:[],price:it[1],temp:'',addons:[],note:'',allergy:false,qty:q,sent:false,course,bar:!!MENU[cat].bar,cat:MENU[cat].c});setQty(1);persist();renderTicket();toast((q>1?q+' × ':'')+it[0]+' added',1200);return}
+ if(!o.temp&&!o.sizes&&!o.addons&&!o.truffle&&!o.sauce){const q=qtyNext;const nl={name:it[0],base:it[0],mods:[],price:it[1],temp:'',addons:[],note:'',allergy:false,qty:q,sent:false,course,bar:!!MENU[cat].bar,cat:MENU[cat].c};cur.lines.push(nl);setQty(1);persist();renderTicket();toast((q>1?q+' × ':'')+it[0]+' added',1200);if(!nl.bar)showModFab(nl);return}
  openItem(it)};
 function openWine(it){const z=it[2].sizes,main=z.filter(x=>x[0]!=='To-go bottle'),tg=z.find(x=>x[0]==='To-go bottle');
  $('wName').textContent=it[0];
@@ -875,7 +882,7 @@ $('shareApp').onclick=$('adShare').onclick=async()=>{const txt='Download the Mar
  try{if(navigator.share){await navigator.share({title:'Maro POS',text:txt});return}}catch(e){}
  try{await navigator.clipboard.writeText(APP_URL);toast('Download link copied')}catch(e){toast(APP_URL,6000)}};
 let pins=Object.assign({pos:'3333',admin:'1111'},load('maro.pins',{}));let entry='';
-const view=v=>{document.body.dataset.v=v};
+const view=v=>{document.body.dataset.v=v;if(v!=='order')try{hideModFab()}catch(e){}};
 function drawDots(){$('dots').innerHTML=Array.from({length:Math.max(4,entry.length)},(_,i)=>`<i class="${i<entry.length?'f':''}"></i>`).join('')}
 $('pad').innerHTML=['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>`<button data-k="${k}"${k==='OK'?' class="okk"':''}>${k}</button>`).join('');
 function badPin(){const d=$('dots');d.classList.remove('err');void d.offsetWidth;d.classList.add('err');setTimeout(()=>{entry='';drawDots()},350)}
