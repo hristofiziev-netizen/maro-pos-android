@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.61</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.62</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -363,7 +363,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <label for="cols">Characters per line</label><input id="cols" type="number">
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="rlogo" style="width:24px;height:24px;min-height:0"> Print the Maro logo on receipts</label>
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="smsOn" style="width:24px;height:24px;min-height:0"> Send text receipts (turn on once Twilio approves the campaign)</label>
-  <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="pOnline" style="width:24px;height:24px;min-height:0"> This device prints online orders (Grubhub) to the kitchen — turn on for ONE device only</label>
+  <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="pOnline" style="width:24px;height:24px;min-height:0"> Print online orders (Grubhub) to the kitchen from this device (on by default; each order prints only once)</label>
   <label for="repPh">Text the short report to (phone numbers, comma separated)</label><input id="repPh" inputmode="tel" placeholder="714-362-6063, 310-622-5894">
   <div class="sh" style="margin-top:16px">Cloud account &amp; card processing</div>
   <div id="clStat" style="margin:6px 0;color:var(--mute)"></div>
@@ -906,7 +906,7 @@ $('newTab').onclick=()=>{persist();cur=blank();$('mTabs').classList.remove('on')
 $('tabsClose').onclick=()=>$('mTabs').classList.remove('on');
 
 /* ---------- settings ---------- */
-$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=!!cfg.printOnline;$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
+$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=cfg.printOnline!==false;$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
 $('setCancel').onclick=()=>$('mSet').classList.remove('on');
 $('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40)),proc:$('sProc').value,rlogo:$('rlogo').checked,smsOn:$('smsOn').checked,printOnline:$('pOnline').checked,repPhones:$('repPh').value.trim()};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
 $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
@@ -1217,7 +1217,7 @@ function drawHA(){const ON=load('maro.online',{}),HM=load('maro.hamenu',{});
  if(haOpen){const list=(HM[haOpen]||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
   $('haList').innerHTML=`<button class="pill" data-back="1" style="margin-bottom:10px">&larr; All house accounts</button><h3 style="margin:4px 0 4px">${esc(haOpen)} menu</h3><p style="color:var(--mute);margin:0 0 10px;font-size:14px">Items are added here automatically the first time they show up in a ${esc(haOpen)} order, with the price from the email. Tap an item to change its name or price, or remove it.</p>`+
    (list.length?list.map(it=>`<div class="harow hm" data-name="${esc(it.name)}"><div><b style="font-size:17px">${esc(it.name)}</b><small>${it.added?'Added '+fD(it.added):''}${it.seen?' · last ordered '+fD(it.seen):''}</small></div><b>${money(it.price||0)}</b></div>`).join(''):'<p style="color:var(--mute)">No items yet. They appear after the first order comes in.</p>');return}
- $('haList').innerHTML=`<div class="harow" style="border:1px solid #3a3633"><div><b style="font-size:16px">This device</b><small>${cfg.printOnline?'✓ Prints online orders to the kitchen ('+esc(cfg.ip||'')+')':'✗ Does not print online orders (turn on in Settings on the kitchen-printing device)'}${window.__onlErr?' · last print error: '+esc(window.__onlErr):''}</small></div></div>`+HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n!=='Grubhub'?' (email reader coming soon)':''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button></div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
+ $('haList').innerHTML=`<div class="harow" style="border:1px solid #3a3633"><div><b style="font-size:16px">This device</b><small>${cfg.printOnline!==false?'✓ Prints online orders to the kitchen printer ('+esc(cfg.ip||'')+'), only once across all devices':'✗ Turned off on this device in Settings'}${window.__onlErr?' · last print error: '+esc(window.__onlErr):''}</small></div></div>`+HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n!=='Grubhub'?' (email reader coming soon)':''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button></div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
 $('haList').onclick=async e=>{
  if(e.target.closest('[data-back]')){haOpen=null;drawHA();return}
  const mb=e.target.closest('[data-menu]');if(mb){haOpen=mb.dataset.menu;drawHA();return}
@@ -1717,9 +1717,17 @@ setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 
 /* ---------- online orders (Grubhub email): print to kitchen on the chosen device ---------- */
 let onlBusy=false;
-async function printOnlineOrders(){if(onlBusy||!cfg.printOnline)return;const ON=load('maro.online',{});const todo=Object.values(tabs).filter(t=>t&&t.autoPrint&&t.ext&&ON[t.ext.src]&&t.lines&&t.lines.length);if(!todo.length)return;onlBusy=true;
- try{for(const t of todo){await printOnline1(t);toast(t.ext.src+' order #'+t.ext.no+' sent to the kitchen',4000);if(document.body.dataset.v==='floor')showFloor()}}
- catch(err){window.__onlErr=err.message||'printer';toast('Online order print failed: '+(err.message||'printer'),5000)}finally{onlBusy=false}}
+const onlWait={};
+async function onlClaim(t){if(!cloudS)return true;t.autoPrint=false;t.printBy=DEV;try{syStampTabs()}catch(e){}
+ const r=await syFetch('records?id=eq.'+encodeURIComponent('tab:'+t.id)+'&data->>autoPrint=eq.true',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:t})});
+ return Array.isArray(r)&&r.length>0}
+async function printOnlineOrders(){if(onlBusy||cfg.printOnline===false)return;const ON=load('maro.online',{});const todo=Object.values(tabs).filter(t=>t&&t.autoPrint&&t.ext&&ON[t.ext.src]&&t.lines&&t.lines.length&&!(onlWait[t.id]>Date.now()));if(!todo.length)return;onlBusy=true;
+ try{for(const t of todo){let mine=false;try{mine=await onlClaim(t)}catch(e){t.autoPrint=true;delete t.printBy;continue}
+   if(!mine){save('maro.tabs',tabs);continue}
+   try{await printOnline1(t);window.__onlErr='';toast(t.ext.src+' order #'+t.ext.no+' sent to the kitchen',4000)}
+   catch(err){t.autoPrint=true;delete t.printBy;onlWait[t.id]=Date.now()+60000;save('maro.tabs',tabs);window.__onlErr=err.message||'printer';toast('Online order print failed: '+(err.message||'printer')+' · another device will try',5000)}
+   if(document.body.dataset.v==='floor')showFloor()}}
+ finally{onlBusy=false}}
 async function printOnline1(t){{const e=t.ext,half=Math.floor(W()/2);
   const rows=[{t:pad(now(),'ONLINE ORDER')},{t:''},{t:(e.src+' #'+e.no).toUpperCase(),big:1,b:1,c:1},{t:(e.pickup?'PICKUP':'DELIVERY')+(e.who?' · '+e.who:''),b:1,c:1},...(e.ready?[{t:'Ready by '+e.ready,b:1,c:1,red:1}]:[]),{t:'-'.repeat(W())}];
   if(t.lines.length<=2)rows.push({t:''});const st0=rows.length;
