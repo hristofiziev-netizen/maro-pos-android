@@ -220,7 +220,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.32</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.33</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1524,7 +1524,7 @@ function giftHtml(g,when){const d=new Date(when),mo=['January','February','March
  const dt=`${mo} ${d.getDate()}, ${d.getFullYear()}`;
  const serif="Georgia,'Times New Roman',serif",sans="Helvetica,Arial,sans-serif",gold='#b8955a',ink='#2f3a2d',cream='#fbf7ee';
  const cut=`<table width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0"><tr><td style="border-top:2px dashed #b9b9b9;font-size:0;line-height:0">&nbsp;</td><td width="86" align="center" style="font:11px ${sans};color:#888;letter-spacing:1px;white-space:nowrap">&#9986; CUT HERE</td><td style="border-top:2px dashed #b9b9b9;font-size:0;line-height:0">&nbsp;</td></tr></table>`;
- const line=(lab)=>`<tr><td width="58" align="left" style="font:15px ${serif};color:${ink};padding:14px 0 2px;vertical-align:bottom;text-align:left">${lab}</td><td style="border-bottom:1px solid ${gold};padding:14px 0 2px">&nbsp;</td></tr>`;
+ const line=(lab,top)=>`<tr><td width="58" align="left" style="font:15px ${serif};color:${ink};padding:${top}px 0 2px;vertical-align:bottom;text-align:left">${lab}</td><td style="border-bottom:1px solid ${gold};padding:${top}px 0 2px">&nbsp;</td></tr>`;
  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"></head><body style="margin:0;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff)">
 <div style="max-width:480px;margin:0 auto;padding:18px 10px;background:#ffffff;background-image:linear-gradient(#ffffff,#ffffff)">
 <div style="text-align:center;font:15px ${sans};color:#555;margin:0 0 12px">Here is your Maro Wood Grill gift certificate. Print it and cut along the dashed lines, or show it on your phone.</div>
@@ -1535,10 +1535,9 @@ ${cut}
 <div style="font:600 13px ${sans};letter-spacing:5px;color:${gold};margin:16px 0 4px">GIFT CERTIFICATE</div>
 <div style="font:700 56px ${serif};color:${ink};line-height:1.1;margin:4px 0">${money(g.amt)}</div>
 ${g.no?`<div style="font:600 13px ${sans};letter-spacing:2px;color:#6b6b6b">No. ${esc(g.no)}</div>`:''}
-<table width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px">${line('To:')}${line('From:')}</table>
-<div style="border-top:1px solid ${gold};margin:18px 0 10px"></div>
-<div style="font:11px ${sans};color:#777;line-height:1.6">Issued ${esc(dt)}<br>Valid at Maro Wood Grill<br>Not redeemable for cash except as required by law.<br>Copies do not add value.</div>
-<div style="font:11px ${sans};color:#777;margin-top:6px">1915 S. Coast Hwy, Laguna Beach &nbsp;·&nbsp; 949.793.4044</div>
+<table width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 4px">${line('To:',14)}${line('From:',34)}</table>
+<div style="border-top:1px solid ${gold};margin:16px 0 8px"></div>
+<div style="font:10px ${sans};color:#888;line-height:1.5">Not redeemable for cash except as required by law.<br>Issued ${esc(dt.replace(/^(\w{3})\w*/,'$1'))} · Copies do not add value.</div>
 </div></div>
 ${cut}
 <div style="text-align:center;font:italic 20px ${serif};color:${ink};margin-top:14px">Thank you from Maro Wood Grill</div>
