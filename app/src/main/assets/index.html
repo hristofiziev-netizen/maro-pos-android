@@ -118,7 +118,7 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 14px}
 .acts button{font-weight:700;padding:12px}
 .send{background:var(--ember);color:#fff;grid-column:1/-1;font-size:18px;min-height:56px}
-.bill{background:#1a1816;color:#fff}.payb{grid-column:1/-1;background:#3f9b63;color:#fff;font-size:18px;min-height:56px}.vchk{grid-column:1/-1;background:none;border:2px solid #d9472b!important;color:#b23a22;min-height:44px}.clr{background:#ece5d9}
+.bill{background:#1a1816;color:#fff;grid-column:1/-1}.payb{grid-column:1/-1;background:#3f9b63;color:#fff;font-size:18px;min-height:56px}.vchk{grid-column:1/-1;background:none;border:2px solid #d9472b!important;color:#b23a22;min-height:44px}.clr{background:#ece5d9}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
 .modal.on{display:flex}#mTender{z-index:11}#mAsk{z-index:12}
 .box{background:var(--panel);border-radius:16px;padding:18px;width:min(520px,100%);max-height:90vh;overflow-y:auto}
@@ -218,7 +218,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.25</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.26</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -303,7 +303,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
       <button class="send" id="send">Send to kitchen</button>
       <button class="payb" id="payBtn">Pay</button>
       <button class="bill" id="billBtn">Print check</button>
-      <button class="clr" id="close">Close table</button>
+      <button class="clr" id="close" hidden style="display:none">Close table</button>
       <button class="vchk" id="voidChk">Void entire check</button>
     </div>
   </aside>
