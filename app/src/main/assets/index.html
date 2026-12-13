@@ -1478,6 +1478,9 @@ function runTax(){if(!$('txFrom').value)txPreset('tm');
 
 /* ---------- receipt outbox: email now, text later ---------- */
 function receiptText(tab){return billRows(true,tab,42).filter(r=>!r.logo&&!r.qr).map(r=>{const t=r.t||'';return r.c?' '.repeat(Math.max(0,Math.floor((42-t.length)/2)))+t:t}).join('\n')}
+let _plogo=null;function printLogoPng(){if(_plogo)return _plogo;try{const L=LOGO_RASTER,d=atob(L.d),W=L.w*8,Hh=Math.min(L.h,140),c=document.createElement('canvas');c.width=W;c.height=Hh;const g=c.getContext('2d'),im=g.createImageData(W,Hh);
+ for(let y=0;y<Hh;y++)for(let xb=0;xb<L.w;xb++){const v=d.charCodeAt(y*L.w+xb);for(let b=0;b<8;b++){const i=(y*W+xb*8+b)*4;if(v&(128>>b)){for(const j of [i,i+W*4])if(j<im.data.length){im.data[j]=im.data[j+1]=im.data[j+2]=26;im.data[j+3]=255}}}}
+ g.putImageData(im,0,0);_plogo=c.toDataURL('image/png')}catch(e){_plogo=''}return _plogo}
 function receiptHtml(sale,tab){const t=totals(tab),H=v=>esc(String(v)),M=v=>money(v);
  const row=(l,r,st)=>`<tr><td style="padding:7px 0;${st||''}">${l}</td><td align="right" style="padding:7px 0;white-space:nowrap;${st||''}">${r}</td></tr>`;
  const grp=[];tab.lines.forEach(l=>{const k=l.name+'|'+l.price+'|'+JSON.stringify(l.addons||[]);const g=grp.find(x=>x.k===k);if(g)g.qty+=l.qty;else grp.push({k,name:l.name,price:l.price,addons:l.addons||[],qty:l.qty})});
@@ -1508,7 +1511,7 @@ let flushing=false;
 async function flushOutbox(){if(flushing||!cloudS)return;flushing=true;
  try{const ob=load('maro.outbox',[]);const sales=load('maro.sales',[]);
   for(const m of ob.filter(m=>!m.sent&&(m.kind==='email'||(m.kind==='text'&&cfg.smsOn))&&m.tries<(m.kind==='text'?300:8))){const x0=sales.find(y=>y.id===m.saleId);if(!x0){m.tries=99;continue}const x={tab:tabFromSale(x0)};
-   m.tries++;try{const tk=await cloudToken();const logo=(document.querySelector('img[alt="Maro Wood Grill"]')||{}).src||'';
+   m.tries++;try{const tk=await cloudToken();const logo=printLogoPng();
     const r=await fetch(CLOUD.url+'/functions/v1/'+(m.kind==='text'?'sms':'receipt'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},
      body:JSON.stringify(m.kind==='text'?{action:'send',to:m.to,text:smsText(x.tab)}:{to:m.to,subject:'Your receipt from Maro Wood Grill',text:receiptText(x.tab),html:receiptHtml(x0,x.tab),logo})});
     const j=await r.json().catch(()=>({}));if(j.ok){m.sent=Date.now()}else m.err=j.message||('HTTP '+r.status)}catch(e){m.err=e.message}}
