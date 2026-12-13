@@ -13,7 +13,14 @@ import android.os.Environment;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.view.View;
+import android.view.ViewGroup;
+import android.graphics.Color;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -25,6 +32,9 @@ import java.net.Socket;
 public class MainActivity extends Activity {
     private static final String POS_URL = "file:///android_asset/index.html";
     private WebView web;
+    private WebView uber;
+    private LinearLayout uberBox;
+    private static final String UBER_URL = "https://merchants.ubereats.com/orders";
     private long updateId = -1;
     private Uri pendingApk = null;
 
@@ -43,8 +53,13 @@ public class MainActivity extends Activity {
         IntentFilter f = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(onDownloaded, f, Context.RECEIVER_EXPORTED);
         else registerReceiver(onDownloaded, f);
-        setContentView(web);
+        web.addJavascriptInterface(new UberBridge(), "UberBridge");
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setupUber(root);
+        setContentView(root);
         web.loadUrl(POS_URL);
+        if (getSharedPreferences("maro", 0).getBoolean("uberOn", false)) uber.loadUrl(UBER_URL);
     }
 
     @Override
@@ -119,8 +134,79 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    /** Uber Eats Orders web page in its own view: the owner logs in once; the POS reads new orders from it. */
+    private void setupUber(FrameLayout root) {
+        uber = new WebView(this);
+        WebSettings u = uber.getSettings();
+        u.setJavaScriptEnabled(true);
+        u.setDomStorageEnabled(true);
+        u.setDatabaseEnabled(true);
+        String ua = u.getUserAgentString().replace("; wv", "").replaceAll("Version/[0-9.]+ ", "");
+        u.setUserAgentString(ua);
+        CookieManager cm = CookieManager.getInstance();
+        cm.setAcceptCookie(true);
+        cm.setAcceptThirdPartyCookies(uber, true);
+        uber.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) { CookieManager.getInstance().flush(); }
+        });
+        uber.setWebChromeClient(new android.webkit.WebChromeClient());
+        uberBox = new LinearLayout(this);
+        uberBox.setOrientation(LinearLayout.VERTICAL);
+        uberBox.setBackgroundColor(Color.BLACK);
+        Button back = new Button(this);
+        back.setText("\u2190 Back to Maro POS");
+        back.setOnClickListener(v -> uberShow(false));
+        uberBox.addView(back, new LinearLayout.LayoutParams(-1, -2));
+        uberBox.addView(uber, new LinearLayout.LayoutParams(-1, 0, 1f));
+        uberBox.setVisibility(View.INVISIBLE);
+        root.addView(uberBox, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void uberShow(boolean on) {
+        runOnUiThread(() -> {
+            uberBox.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+            if (on) uberBox.bringToFront(); else web.bringToFront();
+            CookieManager.getInstance().flush();
+        });
+    }
+
+    public class UberBridge {
+        @JavascriptInterface
+        public void open() {
+            getSharedPreferences("maro", 0).edit().putBoolean("uberOn", true).apply();
+            runOnUiThread(() -> { String cur = uber.getUrl(); if (cur == null || cur.equals("about:blank")) uber.loadUrl(UBER_URL); });
+            uberShow(true);
+        }
+        @JavascriptInterface
+        public void close() { uberShow(false); }
+        @JavascriptInterface
+        public void disconnect() {
+            getSharedPreferences("maro", 0).edit().putBoolean("uberOn", false).apply();
+            runOnUiThread(() -> { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); uber.loadUrl("about:blank"); });
+        }
+        @JavascriptInterface
+        public boolean on() { return getSharedPreferences("maro", 0).getBoolean("uberOn", false); }
+        /** Reads the Uber page (url, visible text, html) and hands it to window.uberSnap(base64 json) in the POS. */
+        @JavascriptInterface
+        public void snapshot() {
+            runOnUiThread(() -> uber.evaluateJavascript(
+                "(function(){try{return JSON.stringify({url:location.href,title:document.title,text:(document.body?document.body.innerText:'').slice(0,60000),html:document.documentElement.outerHTML.slice(0,400000)})}catch(e){return JSON.stringify({err:String(e)})}})()",
+                res -> {
+                    try {
+                        String json = new org.json.JSONTokener(res).nextValue().toString();
+                        String b64 = Base64.encodeToString(json.getBytes("UTF-8"), Base64.NO_WRAP);
+                        web.evaluateJavascript("window.uberSnap&&window.uberSnap('" + b64 + "')", null);
+                    } catch (Exception e) {
+                        web.evaluateJavascript("window.uberSnap&&window.uberSnap('')", null);
+                    }
+                }));
+        }
+    }
+
     @Override
     public void onBackPressed() {
+        if (uberBox != null && uberBox.getVisibility() == View.VISIBLE) { if (uber.canGoBack()) uber.goBack(); else uberShow(false); return; }
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
