@@ -208,7 +208,9 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .gq{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.gq button{background:var(--card);font-size:24px;font-weight:700;min-height:64px}.gq button:active{background:var(--ember)}
 .togo{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
 .rkind{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rkind button{min-height:84px;font-size:20px;font-weight:700;border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid transparent}.rkind button small{font-size:13px;font-weight:400;color:var(--mute)}.rkind button.on{border-color:var(--ember);background:rgba(217,71,43,.15)}
-#miDM.on{background:#c8462a!important;color:#fff!important;border-color:#c8462a!important}
+#miDM{display:block;margin:12px 0 0;background:var(--card);color:#fff;font-weight:800;font-size:15px;min-height:52px;padding:0 18px;border-radius:12px}#miDM.on{background:#c8462a;color:#fff}
+#optT{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#optT button{min-height:88px;padding:4px;font-size:19px;font-weight:700;border-radius:14px;line-height:1.15}
+@media (max-width:520px){#optT{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -218,7 +220,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.28</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.29</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -315,7 +317,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div id="miMods2">
   <div id="miBody"></div>
   <button id="miDos" class="dos" hidden>DOS · Dressing on side</button>
-  <button id="miDM" class="dos" style="border-color:#e0533b;color:#ff8a7a">DON'T MAKE</button>
+  <button id="miDM">Don't make</button>
   <div class="acts5" id="miAct"><button data-x="NO">No</button><button data-x="ADD">Add</button><button data-x="SUB">Sub</button><button data-x="EXTRA">Extra</button><button data-x="ALLERGY" class="alg">Allergy</button></div>
   <div class="ing" id="miIng"></div>
   <label class="lbl">Common allergens</label>
@@ -623,7 +625,7 @@ function openItem(it,editIdx){
  $('miLock').textContent=l&&l.bar?'Drink — no modifiers.':'Already sent to the kitchen — changes can’t be added. You can still move it.';
  $('miMove').style.display=l?'':'none';
  $('miAdd').textContent=l?(locked?'Done':'Save'):'Add to order';$('miRemove').style.display=l&&!l.sent?'':'none';
- $('mItem').classList.add('on');
+ $('mItem').classList.add('on');const bx=$('mItem').querySelector('.box');if(bx)bx.scrollTop=0;$('mItem').scrollTop=0;
 }
 $('miDM').onclick=()=>{const t="DON'T MAKE",i=pending.mods.findIndex(m=>m.t===t);i<0?pending.mods.push({a:'',t}):pending.mods.splice(i,1);$('miDM').classList.toggle('on',i<0);drawMods()};
 $('miDos').onclick=()=>{const i=pending.mods.findIndex(m=>m.t==='DOS');i<0?pending.mods.push({a:'',t:'DOS'}):pending.mods.splice(i,1);drawMods()};
