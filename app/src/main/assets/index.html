@@ -229,7 +229,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.51</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.52</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -802,11 +802,14 @@ $('status').onclick=()=>{$('askT').textContent='Printer problem';$('askP').textC
  $('askNo').style.display='none';$('askYes').textContent='OK';$('mAsk').classList.add('on');$('askYes').onclick=()=>{$('mAsk').classList.remove('on');$('askNo').style.display='';$('askYes').textContent='Yes'}};
 const fail=e=>toast('Print failed: '+(e.message||'cannot reach printer')+'. Check Wi-Fi and printer power.',5000);
 
+function combineSent(t){const out=[],seen={};
+ t.lines.forEach(l=>{if(!l.sent||l.gift){out.push(l);return}const k=JSON.stringify([l.course||1,l.name,l.price,l.temp||'',l.addons||[],(l.mods||[]).map(m=>[m.a,m.t]),l.note||'',!!l.allergy,!!l.bar,l.paidBy||0]);
+  if(seen[k]){seen[k].qty+=l.qty}else{seen[k]=l;out.push(l)}});t.lines=out}
 $('send').onclick=async()=>{
  const unsentAll=cur.lines.filter(l=>!l.sent);
  if(!unsentAll.length){toast('Nothing new to send');return}
  const drinks=unsentAll.filter(l=>l.bar&&!l.gift),items=unsentAll.filter(l=>!l.bar&&!l.gift);
- if(!items.length){drinks.forEach(l=>l.sent=true);persist();renderTicket();toast('Drinks saved (no kitchen ticket)');showFloor();return}
+ if(!items.length){drinks.forEach(l=>l.sent=true);combineSent(cur);persist();renderTicket();toast('Drinks saved (no kitchen ticket)');showFloor();return}
  if(!cur.table&&cur.type==='Dine in'){toast('Enter a table number first');$('tbl').focus();return}
  const rows=[{t:pad(now(),cur.guests?`Guests: ${cur.guests}`:'No covers')},...(cur.server?[{t:`Server: ${cur.server}`}]:[]),{t:''},{t:cur.type==='To go'?'** TO GO **':'TABLE '+cur.table,big:1,b:1,c:1},{t:'-'.repeat(W())}];
  items.sort((a,b)=>(a.course||1)-(b.course||1));let prevC=0;
@@ -821,7 +824,7 @@ $('send').onclick=async()=>{
   rows.push({t:''})});
  {let u=rows.slice(st0).reduce((a,r)=>a+(r.big?2:1),0);while(u<15){rows.push({t:''});u++}}
  if(cur.lines.some(l=>l.sent&&!l.bar))rows.push({t:'(Add-on to earlier order)',red:1});
- try{await printRows(rows);items.forEach(l=>l.sent=true);drinks.forEach(l=>l.sent=true);persist();renderTicket();toast('Sent to kitchen ✓');showFloor()}catch(e){fail(e)}
+ try{await printRows(rows);items.forEach(l=>l.sent=true);drinks.forEach(l=>l.sent=true);combineSent(cur);persist();renderTicket();toast('Sent to kitchen ✓');showFloor()}catch(e){fail(e)}
 };
 function billRows(paid,tab,R0){const cur=tab;
  const R=R0||cfg.rcols||48,P=(l,r)=>pad(l,r,R),line={t:'-'.repeat(R)};
