@@ -218,7 +218,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.26</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.27</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -997,7 +997,7 @@ function manualCard(amt,tip){
  <div class="row" style="justify-content:center"><button id="tBack">Back</button><button class="pri" id="tOk" style="background:#3f9b63">Approved</button></div>`;
  $('tBack').onclick=()=>tapCard(amt,tip);$('tOk').onclick=()=>approved(amt,tip,'manual',$('tL4').value)}
 const OPTIN_TXT='Yes, sign me up for Maro Wood Grill news and offers. I agree to the terms. Unsubscribe anytime.';
-function receiptScreen(head,done){$('tBox').classList.add('blackpay');
+function receiptScreen(head,done,noLock){$('tBox').classList.add('blackpay');
  $('tBox').innerHTML=`<div class="cust" style="text-align:center">${LOGO()}${head}
   <h2 style="text-align:center;margin:30px 0 0">How would you like your receipt?</h2>
   <div class="rcg"><button data-r="text">Text</button><button data-r="email">Email</button><button data-r="print">Print</button></div>
@@ -1006,7 +1006,7 @@ function receiptScreen(head,done){$('tBox').classList.add('blackpay');
    <button class="cgo" id="rcOk" style="margin-top:14px">Send receipt</button></div>
   <div class="smalls"><button class="clink" id="rcNo">No receipt</button></div></div>`;
  $('mTender').classList.add('on');
- const fin=r=>{closeTender();done(r)};
+ const fin=r=>{closeTender();done(r);if(!noLock)setTimeout(()=>{$('lockBtn').onclick();toast('Locked · enter your PIN to continue',2500)},60)};
  $('tBox').querySelector('.rcg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.r;
   if(k==='print'){fin({how:'print'});return}
   $('rcWrap').hidden=false;$('rcOpt').checked=false;$('rcTo').type=k==='email'?'email':'tel';$('rcTo').inputMode=k==='email'?'email':'tel';$('rcTo').value='';$('rcTo').placeholder=k==='email'?'Your email address':'Your mobile number';$('rcTo').focus();
@@ -1387,7 +1387,7 @@ function openCheck(i){const x=load('maro.sales',[])[i];if(!x)return;const rt=ref
   if(r.how==='print'){const keep=cur;cur=tabFromSale(x);try{await printBill(true)}finally{cur=keep}return}
   if(r.how!=='email'&&r.how!=='text')return;
   const ob=load('maro.outbox',[]);ob.push({id:x.id+'-'+Date.now(),saleId:x.id,kind:r.how,to:r.to,ts:Date.now(),tries:0});save('maro.outbox',ob);
-  if(r.how==='text'&&!cfg.smsOn)toast('Number saved. Texts start once text receipts are turned on in Settings.',3200);flushOutbox()});
+  if(r.how==='text'&&!cfg.smsOn)toast('Number saved. Texts start once text receipts are turned on in Settings.',3200);flushOutbox()},true);
  if(x.voidedCheck)return;
  $('kVoid').onclick=async()=>{if(!await ask('Void this closed check?',chkName(x)+' · '+money(x.grand||0)+'. It is removed from sales and shows under voided checks. Card payments must also be voided or refunded on the card reader.'))return;
   for(const p of (x.payments||[]).filter(p=>p.transId&&!p.reversed)){try{p.reversed=await gwReverse(p,r2(p.amount+(p.tip||0)));toast('Card ••'+(p.last4||'')+' '+p.reversed,3000)}catch(e){if(!await ask('Card reversal failed','The card processor said: '+e.message+'. Void the check in the POS anyway?'))return}}
