@@ -32,7 +32,6 @@ import java.net.Socket;
 public class MainActivity extends Activity {
     private static final String POS_URL = "file:///android_asset/index.html";
     private WebView web;
-    private WebView uber;
     private LinearLayout uberBox;
     private static final String UBER_URL = "https://merchants.ubereats.com/orders";
     private long updateId = -1;
@@ -59,7 +58,6 @@ public class MainActivity extends Activity {
         setupUber(root);
         setContentView(root);
         web.loadUrl(POS_URL);
-        if (getSharedPreferences("maro", 0).getBoolean("uberOn", false)) uber.loadUrl(UBER_URL);
     }
 
     @Override
@@ -135,78 +133,124 @@ public class MainActivity extends Activity {
     }
 
 
-    /** Uber Eats Orders web page in its own view: the owner logs in once; the POS reads new orders from it. */
+    /** Delivery-platform pages (Uber Eats, DoorDash) in their own views: the owner logs in once; the POS reads new orders from them. */
+    private final java.util.HashMap<String, WebView> portals = new java.util.HashMap<>();
+    private String shown = null;
+    private FrameLayout portalHolder;
+
+    private static String portalUrl(String key) {
+        if ("DoorDash".equals(key)) return "https://merchant-portal.doordash.com/";
+        return UBER_URL;
+    }
+
     private void setupUber(FrameLayout root) {
-        uber = new WebView(this);
-        WebSettings u = uber.getSettings();
-        u.setJavaScriptEnabled(true);
-        u.setDomStorageEnabled(true);
-        u.setDatabaseEnabled(true);
-        String ua = u.getUserAgentString().replace("; wv", "").replaceAll("Version/[0-9.]+ ", "");
-        u.setUserAgentString(ua);
-        CookieManager cm = CookieManager.getInstance();
-        cm.setAcceptCookie(true);
-        cm.setAcceptThirdPartyCookies(uber, true);
-        uber.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView v, String url) { CookieManager.getInstance().flush(); }
-        });
-        uber.setWebChromeClient(new android.webkit.WebChromeClient());
+        CookieManager.getInstance().setAcceptCookie(true);
         uberBox = new LinearLayout(this);
         uberBox.setOrientation(LinearLayout.VERTICAL);
         uberBox.setBackgroundColor(Color.BLACK);
         Button back = new Button(this);
         back.setText("\u2190 Back to Maro POS");
-        back.setOnClickListener(v -> uberShow(false));
+        back.setOnClickListener(v -> portalShow(null));
         uberBox.addView(back, new LinearLayout.LayoutParams(-1, -2));
-        uberBox.addView(uber, new LinearLayout.LayoutParams(-1, 0, 1f));
+        portalHolder = new FrameLayout(this);
+        uberBox.addView(portalHolder, new LinearLayout.LayoutParams(-1, 0, 1f));
         uberBox.setVisibility(View.INVISIBLE);
         root.addView(uberBox, new FrameLayout.LayoutParams(-1, -1));
+        for (String k : new String[]{"Uber Eats", "DoorDash"})
+            if (getSharedPreferences("maro", 0).getBoolean("on:" + k, k.equals("Uber Eats") && getSharedPreferences("maro", 0).getBoolean("uberOn", false)))
+                portal(k).loadUrl(portalUrl(k));
     }
 
-    private void uberShow(boolean on) {
+    private WebView portal(String key) {
+        WebView w = portals.get(key);
+        if (w != null) return w;
+        w = new WebView(this);
+        WebSettings u = w.getSettings();
+        u.setJavaScriptEnabled(true);
+        u.setDomStorageEnabled(true);
+        u.setDatabaseEnabled(true);
+        u.setUserAgentString(u.getUserAgentString().replace("; wv", "").replaceAll("Version/[0-9.]+ ", ""));
+        CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+        w.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) { CookieManager.getInstance().flush(); }
+        });
+        w.setWebChromeClient(new android.webkit.WebChromeClient());
+        w.setVisibility(View.INVISIBLE);
+        portalHolder.addView(w, new FrameLayout.LayoutParams(-1, -1));
+        portals.put(key, w);
+        return w;
+    }
+
+    private void portalShow(String key) {
         runOnUiThread(() -> {
-            uberBox.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
-            if (on) uberBox.bringToFront(); else web.bringToFront();
+            shown = key;
+            for (java.util.Map.Entry<String, WebView> e : portals.entrySet())
+                e.getValue().setVisibility(e.getKey().equals(key) ? View.VISIBLE : View.INVISIBLE);
+            uberBox.setVisibility(key != null ? View.VISIBLE : View.INVISIBLE);
+            if (key != null) uberBox.bringToFront(); else web.bringToFront();
             CookieManager.getInstance().flush();
         });
     }
 
     public class UberBridge {
+        private boolean isOn(String k) { return getSharedPreferences("maro", 0).getBoolean("on:" + k, k.equals("Uber Eats") && getSharedPreferences("maro", 0).getBoolean("uberOn", false)); }
+        @JavascriptInterface public void open() { openP("Uber Eats"); }
+        @JavascriptInterface public boolean on() { return isOn("Uber Eats"); }
+        @JavascriptInterface public void disconnect() { disconnectP("Uber Eats"); }
+        @JavascriptInterface public void snapshot() { snapshotP("Uber Eats"); }
+        @JavascriptInterface public void close() { portalShow(null); }
+        @JavascriptInterface public boolean onP(String k) { return isOn(k); }
         @JavascriptInterface
-        public void open() {
-            getSharedPreferences("maro", 0).edit().putBoolean("uberOn", true).apply();
-            runOnUiThread(() -> { String cur = uber.getUrl(); if (cur == null || cur.equals("about:blank")) uber.loadUrl(UBER_URL); });
-            uberShow(true);
+        public void openP(String k) {
+            getSharedPreferences("maro", 0).edit().putBoolean("on:" + k, true).apply();
+            runOnUiThread(() -> { WebView w = portal(k); String cur = w.getUrl(); if (cur == null || cur.equals("about:blank")) w.loadUrl(portalUrl(k)); portalShow(k); });
         }
+        /** Logs out by clearing this site's cookies only; the other platform stays logged in. */
         @JavascriptInterface
-        public void close() { uberShow(false); }
-        @JavascriptInterface
-        public void disconnect() {
-            getSharedPreferences("maro", 0).edit().putBoolean("uberOn", false).apply();
-            runOnUiThread(() -> { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); uber.loadUrl("about:blank"); });
+        public void disconnectP(String k) {
+            getSharedPreferences("maro", 0).edit().putBoolean("on:" + k, false).putBoolean(k.equals("Uber Eats") ? "uberOn" : "x", false).apply();
+            runOnUiThread(() -> {
+                CookieManager cm = CookieManager.getInstance();
+                String[] hosts = k.equals("DoorDash") ? new String[]{"https://merchant-portal.doordash.com", "https://www.doordash.com", "https://identity.doordash.com", "https://doordash.com"}
+                                                      : new String[]{"https://merchants.ubereats.com", "https://auth.uber.com", "https://www.uber.com", "https://ubereats.com"};
+                for (String h : hosts) {
+                    String c = cm.getCookie(h);
+                    if (c == null) continue;
+                    String dom = Uri.parse(h).getHost();
+                    for (String part : c.split(";")) {
+                        String name = part.split("=")[0].trim();
+                        cm.setCookie(h, name + "=; Max-Age=0; Path=/");
+                        cm.setCookie(h, name + "=; Max-Age=0; Path=/; Domain=." + dom.replaceFirst("^(www|auth|identity|merchant-portal|merchants)\\.", ""));
+                    }
+                }
+                cm.flush();
+                WebView w = portals.get(k); if (w != null) w.loadUrl("about:blank");
+            });
         }
+        /** Reads the page (url, visible text, html) and hands it to window.uberSnap(base64 json, key) in the POS. */
         @JavascriptInterface
-        public boolean on() { return getSharedPreferences("maro", 0).getBoolean("uberOn", false); }
-        /** Reads the Uber page (url, visible text, html) and hands it to window.uberSnap(base64 json) in the POS. */
-        @JavascriptInterface
-        public void snapshot() {
-            runOnUiThread(() -> uber.evaluateJavascript(
+        public void snapshotP(String k) {
+            runOnUiThread(() -> {
+                WebView w = portals.get(k);
+                if (w == null) { web.evaluateJavascript("window.uberSnap&&window.uberSnap('','" + k + "')", null); return; }
+                w.evaluateJavascript(
                 "(function(){try{return JSON.stringify({url:location.href,title:document.title,text:(document.body?document.body.innerText:'').slice(0,60000),html:document.documentElement.outerHTML.slice(0,400000)})}catch(e){return JSON.stringify({err:String(e)})}})()",
                 res -> {
                     try {
                         String json = new org.json.JSONTokener(res).nextValue().toString();
                         String b64 = Base64.encodeToString(json.getBytes("UTF-8"), Base64.NO_WRAP);
-                        web.evaluateJavascript("window.uberSnap&&window.uberSnap('" + b64 + "')", null);
+                        web.evaluateJavascript("window.uberSnap&&window.uberSnap('" + b64 + "','" + k + "')", null);
                     } catch (Exception e) {
-                        web.evaluateJavascript("window.uberSnap&&window.uberSnap('')", null);
+                        web.evaluateJavascript("window.uberSnap&&window.uberSnap('','" + k + "')", null);
                     }
-                }));
+                });
+            });
         }
     }
 
     @Override
     public void onBackPressed() {
-        if (uberBox != null && uberBox.getVisibility() == View.VISIBLE) { if (uber.canGoBack()) uber.goBack(); else uberShow(false); return; }
+        if (shown != null) { WebView w = portals.get(shown); if (w != null && w.canGoBack()) w.goBack(); else portalShow(null); return; }
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 

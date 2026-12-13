@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.64</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.65</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1217,13 +1217,13 @@ function drawHA(){const ON=load('maro.online',{}),HM=load('maro.hamenu',{});
  if(haOpen){const list=(HM[haOpen]||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
   $('haList').innerHTML=`<button class="pill" data-back="1" style="margin-bottom:10px">&larr; All house accounts</button><h3 style="margin:4px 0 4px">${esc(haOpen)} menu</h3><p style="color:var(--mute);margin:0 0 10px;font-size:14px">Items are added here automatically the first time they show up in a ${esc(haOpen)} order, with the price from the email. Tap an item to change its name or price, or remove it.</p>`+
    (list.length?list.map(it=>`<div class="harow hm" data-name="${esc(it.name)}"><div><b style="font-size:17px">${esc(it.name)}</b><small>${it.added?'Added '+fD(it.added):''}${it.seen?' · last ordered '+fD(it.seen):''}</small></div><b>${money(it.price||0)}</b></div>`).join(''):'<p style="color:var(--mute)">No items yet. They appear after the first order comes in.</p>');return}
- $('haList').innerHTML=`<div class="harow" style="border:1px solid #3a3633"><div><b style="font-size:16px">This device</b><small>${cfg.printOnline!==false?'✓ Prints online orders to the kitchen printer ('+esc(cfg.ip||'')+'), only once across all devices':'✗ Turned off on this device in Settings'}${window.__onlErr?' · last print error: '+esc(window.__onlErr):''}</small></div></div>`+HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n==='DoorDash'?' (email reader coming soon)':n==='Uber Eats'?' (orders read from the Uber page: setting up)':''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button>${n==='Uber Eats'?(window.UberBridge?`<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="pill" data-uber="open" style="min-height:38px">${UberBridge.on()?'Open Uber page':'Connect'}</button>${UberBridge.on()?'<button class="pill" data-uber="send" style="min-height:38px">Send page to Claude</button><button class="pill" data-uber="off" style="min-height:38px">Disconnect</button>':''}</span>`:'<small>Connect works on the tablet app only</small>'):''}</div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
+ $('haList').innerHTML=`<div class="harow" style="border:1px solid #3a3633"><div><b style="font-size:16px">This device</b><small>${cfg.printOnline!==false?'✓ Prints online orders to the kitchen printer ('+esc(cfg.ip||'')+'), only once across all devices':'✗ Turned off on this device in Settings'}${window.__onlErr?' · last print error: '+esc(window.__onlErr):''}</small></div></div>`+HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n!=='Grubhub'?' (orders read from the '+n+' page: setting up)':''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button>${n!=='Grubhub'?(window.UberBridge&&UberBridge.onP?`<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="pill" data-uber="open" data-k="${n}" style="min-height:38px">${UberBridge.onP(n)?'Open '+n+' page':'Connect'}</button>${UberBridge.onP(n)?`<button class="pill" data-uber="send" data-k="${n}" style="min-height:38px">Send page to Claude</button><button class="pill" data-uber="off" data-k="${n}" style="min-height:38px">Disconnect</button>`:''}</span>`:'<small>Connect works on the tablet app only (version 3.65+)</small>'):''}</div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
 $('haList').onclick=async e=>{
  if(e.target.closest('[data-back]')){haOpen=null;drawHA();return}
- const ub=e.target.closest('[data-uber]');if(ub&&window.UberBridge){const a=ub.dataset.uber;
-  if(a==='open'){UberBridge.open();setTimeout(drawHA,500)}
-  if(a==='off'){if(confirm('Disconnect Uber Eats? You will need to log in again.')){UberBridge.disconnect();drawHA()}}
-  if(a==='send'){window.__uberSend=true;toast('Reading the Uber page…');UberBridge.snapshot()}
+ const ub=e.target.closest('[data-uber]');if(ub&&window.UberBridge){const a=ub.dataset.uber,k=ub.dataset.k;
+  if(a==='open'){UberBridge.openP(k);setTimeout(drawHA,500)}
+  if(a==='off'){if(confirm('Disconnect '+k+'? You will need to log in again.')){UberBridge.disconnectP(k);drawHA()}}
+  if(a==='send'){window.__uberSend=true;toast('Reading the '+k+' page…');UberBridge.snapshotP(k)}
   return}
  const mb=e.target.closest('[data-menu]');if(mb){haOpen=mb.dataset.menu;drawHA();return}
  const hr=e.target.closest('.hm');if(hr){const HM=load('maro.hamenu',{}),L=HM[haOpen]||[],it=L.find(x=>x.name===hr.dataset.name);if(!it)return;
@@ -1724,9 +1724,9 @@ setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 
 /* ---------- Uber Eats Orders web page (read inside the tablet app) ---------- */
 function uberScrub(x){return String(x||'').replace(/\+?1?[\s.(-]*\d{3}[\s.)-]*\d{3}[\s.-]*\d{4}/g,'[phone]').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,'[email]')}
-window.uberSnap=async b64=>{const send=window.__uberSend;window.__uberSend=false;let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(b64))))}catch(e){}
- window.__uberLast=d;if(!send)return;if(!d){toast('Could not read the Uber page',4000);return}
- try{const id='dump:uber:'+Date.now();await syFetch('records',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify([{id,kind:'dump',deleted:false,data:{dev:DEV,at:Date.now(),url:d.url,title:d.title,err:d.err||'',text:uberScrub(d.text),html:uberScrub(d.html)}}])});toast('Sent to Claude ✓',4000)}
+window.uberSnap=async (b64,k)=>{k=k||'Uber Eats';const send=window.__uberSend;window.__uberSend=false;let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(b64))))}catch(e){}
+ (window.__portalLast=window.__portalLast||{})[k]=d;if(!send)return;if(!d){toast('Could not read the '+k+' page',4000);return}
+ try{const id='dump:'+k.toLowerCase().replace(/\W/g,'')+':'+Date.now();await syFetch('records',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify([{id,kind:'dump',deleted:false,data:{dev:DEV,at:Date.now(),url:d.url,title:d.title,err:d.err||'',text:uberScrub(d.text),html:uberScrub(d.html)}}])});toast('Sent to Claude ✓',4000)}
  catch(e){toast('Could not send: '+(e.message||e),5000)}};
 /* ---------- online orders (Grubhub email): print to kitchen on the chosen device ---------- */
 let onlBusy=false;
