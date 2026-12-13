@@ -209,6 +209,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .togo{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
 .rkind{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rkind button{min-height:84px;font-size:20px;font-weight:700;border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid transparent}.rkind button small{font-size:13px;font-weight:400;color:var(--mute)}.rkind button.on{border-color:var(--ember);background:rgba(217,71,43,.15)}
 .mirow2{display:flex;gap:8px;margin:0 0 12px}.mirow2 button{flex:0 0 auto;background:var(--card);color:#fff;font-weight:800;font-size:15px;min-height:48px;padding:0 18px;border-radius:12px}.mirow2 button[hidden]{display:none}#miDM.on{background:#c8462a;color:#fff}#miDos.on{background:#3f9b63;color:#fff}
+#optS{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#optS button{min-height:70px;font-size:18px;font-weight:700;border-radius:14px;padding:4px}
 #optT.sauceg{grid-template-columns:repeat(3,minmax(0,1fr))}#optT.sauceg button{min-height:70px;font-size:18px}
 #optT{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#optT button{min-height:88px;padding:4px;font-size:19px;font-weight:700;border-radius:14px;line-height:1.15}
 @media (max-width:520px){#optT{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -221,7 +222,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.35</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.36</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -478,7 +479,7 @@ const MENU_DEFAULT=[
   ['Japanese Wagyu',92,{temp:true,addons:true,sizes:[['4oz',92],['8oz',169]]}],['Center Cut Steak',58,ST],
   ['Organic Rotisserie Chicken',39],['Salmon',42],['Maro\'s Burger',26,T],['Estofado',47],['Branzino',47],
   ['Lobster Tail',35],['4 Shrimp',24],['King Crab Legs',48],['---'],
-  ['Side of',13,{sizes:[['Potatoes',13],['Vegetables',13]]}],['Chicken Milanese',35],['Maro\'s Special Chicken',33],['Tenderloin Medallions',null]]},
+  ['Side of',13,{sizes:[['Potatoes',13],['Vegetables',13],['Salad',13]]}],['Chicken Milanese',35],['Maro\'s Special Chicken',33],['Tenderloin Medallions',null]]},
  {c:'Kids\' Menu',bg:'#c93bbf',items:[['Kids Pasta',15,{sauce:true}],['Kids\' Burger',15],['Kids\' Grilled Cheese',15]]},
  {c:'Dessert',bg:'#2b8fe6',items:[['Banana Bread Pudding',15],['Flourless Chocolate',15],['Panna Cotta',15],['Cannoli',15],['Mixed Berries',16],['Crème Brûlée',15],['Caramel',15],['Tiramisu',16]]},
  {c:'Open Food',bg:'#d7ebe4',fg:'#1a1816',open:'food'},
@@ -562,6 +563,8 @@ if(_mm&&!localStorage.getItem('maro.seed.pasta1')){try{MENU.forEach(m=>{const ki
   if(kids&&/^(kids'? )?(alfredo )?pasta$|^kids'? alfredo pasta$/i.test(it[0])){if(ING[it[0]]){ING['Kids Pasta']=ING[it[0]];delete ING[it[0]]}it[0]='Kids Pasta'}
   if(it[0]==='Plain Pasta'||it[0]==='Kids Pasta'){it[2]=Object.assign({},it[2]||{},{sauce:true})}})});save('maro.menu',{menu:MENU,ing:ING})}catch(e){}}
 try{localStorage.setItem('maro.seed.pasta1','1')}catch(e){}
+if(_mm&&!localStorage.getItem('maro.seed.side1')){try{MENU.forEach(m=>(m.items||[]).forEach(it=>{if(Array.isArray(it)&&it[0]==='Side of'&&it[2]&&Array.isArray(it[2].sizes)&&!it[2].sizes.some(z=>/salad/i.test(z[0])))it[2].sizes.push(['Salad',it[2].sizes[0]?it[2].sizes[0][1]:it[1]])}));save('maro.menu',{menu:MENU,ing:ING})}catch(e){}}
+try{localStorage.setItem('maro.seed.side1','1')}catch(e){}
 
 let cfg=Object.assign({ip:'192.168.0.142',rip:'192.168.0.28',rcols:48,tax:7.75,svc:20,cols:40},load('maro.cfg',{}));
 let curUser=null;let tabs=load('maro.tabs',{});
@@ -653,7 +656,7 @@ $('miRemove').onclick=()=>{cur.lines.splice(pending.edit,1);$('mItem').classList
 $('miMove').onclick=()=>{const i=pending.edit;$('mItem').classList.remove('on');startMove([i])};
 $('miAdd').onclick=()=>{
  if(pending.edit!=null&&(cur.lines[pending.edit].sent||cur.lines[pending.edit].bar)){$('mItem').classList.remove('on');return}
- if(pending.o.sizes&&!pending.size){toast('Pick a size');return}
+ if(pending.o.sizes&&!pending.size){toast('Pick one first');return}
  if(pending.o.temp&&!pending.temp){toast('Pick a temperature');return}
  if(pending.o.sauce&&!pending.temp){toast('Pick a sauce');return}
  if(pending.edit!=null){const l=cur.lines[pending.edit];l.temp=pending.temp;l.addons=pending.addons;l.mods=pending.mods;l.note='';l.allergy=false;
