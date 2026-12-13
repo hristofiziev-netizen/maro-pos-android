@@ -208,7 +208,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .gq{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.gq button{background:var(--card);font-size:24px;font-weight:700;min-height:64px}.gq button:active{background:var(--ember)}
 .togo{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
 .rkind{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rkind button{min-height:84px;font-size:20px;font-weight:700;border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid transparent}.rkind button small{font-size:13px;font-weight:400;color:var(--mute)}.rkind button.on{border-color:var(--ember);background:rgba(217,71,43,.15)}
-.mirow2{display:flex;gap:8px;margin:0 0 12px}.mirow2 button{flex:0 0 auto;background:var(--card);color:#fff;font-weight:800;font-size:15px;min-height:48px;padding:0 18px;border-radius:12px}.mirow2 button[hidden]{display:none}#miDM.on{background:#c8462a;color:#fff}#miDos.on{background:#3f9b63;color:#fff}
+.mirow2{display:flex;gap:8px;margin:0 0 12px}.mirow2 button{flex:0 0 auto;background:var(--card);color:#fff;font-weight:800;font-size:15px;min-height:48px;padding:0 18px;border-radius:12px}.mirow2 button[hidden]{display:none}#miLight.on{background:var(--ember);color:#fff}#miSos.on{background:#3f9b63;color:#fff}#miDM.on{background:#c8462a;color:#fff}#miDos.on{background:#3f9b63;color:#fff}
 #optS{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#optS button{min-height:70px;font-size:18px;font-weight:700;border-radius:14px;padding:4px}
 #optT.sauceg{grid-template-columns:repeat(3,minmax(0,1fr))}#optT.sauceg button{min-height:70px;font-size:18px}
 #optT{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#optT button{min-height:88px;padding:4px;font-size:19px;font-weight:700;border-radius:14px;line-height:1.15}
@@ -227,7 +227,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.48</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.49</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -324,7 +324,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div id="miMods2">
   <div id="miBody"></div>
   <div class="acts5" id="miAct"><button data-x="NO">No</button><button data-x="ADD">Add</button><button data-x="SUB">Sub</button><button data-x="EXTRA">Extra</button><button data-x="ALLERGY" class="alg">Allergy</button></div>
-  <div class="mirow2"><button id="miDos" hidden>Dressing on side</button><button id="miDM">Don't make</button></div>
+  <div class="mirow2"><button id="miDos" hidden>DOS</button><button id="miSos">SOS</button><button id="miDM">Don't make</button><button data-x="LIGHT" id="miLight">Light</button></div>
   <div class="ing" id="miIng"></div>
   <label class="lbl" id="miAlgL" hidden>Common allergens</label>
   <div class="ing alg" id="miAlg" hidden></div>
@@ -624,8 +624,8 @@ function renderTicket(){
 }
 
 let act='';
-function setAct(x){act=x;[...$('miAct').children].forEach(b=>b.classList.toggle('on',b.dataset.x===x));const al=x==='ALLERGY';$('miAlg').hidden=!al;$('miAlgL').hidden=!al}
-function drawMods(){if($('miDos'))$('miDos').classList.toggle('on',pending.mods.some(m=>m.t==='DOS'));$('miMods').innerHTML=pending.mods.map((m,i)=>`<button class="${m.a==='ALLERGY'?'r':''}" data-m="${i}">${esc(m.a==='ALLERGY'?'Allergy: '+m.t:m.a?m.a.charAt(0)+m.a.slice(1).toLowerCase()+' '+m.t:m.t)} ✕</button>`).join('')}
+function setAct(x){act=x;[...$('miAct').children,$('miLight')].forEach(b=>b.classList.toggle('on',b.dataset.x===x));const al=x==='ALLERGY';$('miAlg').hidden=!al;$('miAlgL').hidden=!al}
+function drawMods(){if($('miDos'))$('miDos').classList.toggle('on',pending.mods.some(m=>m.t==='DOS'));$('miSos').classList.toggle('on',pending.mods.some(m=>m.t==='SOS'));$('miMods').innerHTML=pending.mods.map((m,i)=>`<button class="${m.a==='ALLERGY'?'r':''}" data-m="${i}">${esc(m.a==='ALLERGY'?'Allergy: '+m.t:m.a?m.a.charAt(0)+m.a.slice(1).toLowerCase()+' '+m.t:m.t)} ✕</button>`).join('')}
 function openItem(it,editIdx){
  const o=it[2]||{};const l=editIdx!=null?cur.lines[editIdx]:null;
  pending={name:it[0],base:it[0],price:it[1],temp:l?l.temp:'',addons:l?l.addons.slice():[],mods:l?(l.mods||[]).slice():[],o,edit:editIdx,size:l?'x':''};
@@ -637,11 +637,11 @@ function openItem(it,editIdx){
  if(o.addons)h+=`<label>Make it surf & turf</label><div class="opts" id="optA">${ADDONS.map((a,i)=>`<button data-a="${i}" class="${pending.addons.some(x=>x[0]===a[0])?'on':''}">${a[0]} +$${a[1]}</button>`).join('')}</div>`;
  if(o.truffle)h+=`<div class="opts" id="optA"><button data-tr="1" class="${pending.addons.some(x=>x[0]==='Truffle oil')?'on':''}">Truffle oil +$2</button></div>`;
  $('miName').textContent=l?l.name:`${it[0]} · ${money(it[1])}`;$('miBody').innerHTML=h;
- const ing=ING[it[0]]||[];
+ const isBar=l?!!l.bar:!!(MENU[cat]&&MENU[cat].bar);const ing=(ING[it[0]]||[]).slice();if(!isBar&&!ing.some(x=>/salt/i.test(x)))ing.push('Salt');
  $('miIng').innerHTML=ing.length?ing.map(x=>`<button data-g="${esc(x)}">${esc(x)}</button>`).join(''):'';
  $('miAlg').innerHTML=ALLERGENS.map(x=>`<button data-g="${esc(x)}" data-al="1">${esc(x)}</button>`).join('');
  const isSalad=/salad/i.test(it[0])||it[0]==='Hanger Steak'||MENU.some(m=>m.c==='Salads'&&(m.items||[]).some(x=>x[0]===it[0]));
- $('miDos').hidden=!isSalad;
+ $('miDos').hidden=!isSalad;$('miSos').hidden=isSalad;
  $('miOther').value='';setAct('');drawMods();$('miDM').classList.toggle('on',pending.mods.some(m=>m.t==="DON'T MAKE"));
  const locked=l&&(l.sent||l.bar);$('miMods2').style.display=locked?'none':'';$('miLock').hidden=!locked;
  $('miLock').textContent=l&&l.bar?'Drink — no modifiers.':'Already sent to the kitchen — changes can’t be added. You can still move it.';
@@ -650,9 +650,11 @@ function openItem(it,editIdx){
  $('mItem').classList.add('on');const bx=$('mItem').querySelector('.box');if(bx)bx.scrollTop=0;$('mItem').scrollTop=0;
 }
 $('miDM').onclick=()=>{const t="DON'T MAKE",i=pending.mods.findIndex(m=>m.t===t);i<0?pending.mods.push({a:'',t}):pending.mods.splice(i,1);$('miDM').classList.toggle('on',i<0);drawMods()};
+$('miSos').onclick=()=>{const i=pending.mods.findIndex(m=>m.t==='SOS');i<0?pending.mods.push({a:'',t:'SOS'}):pending.mods.splice(i,1);drawMods()};
+$('miLight').onclick=()=>setAct(act==='LIGHT'?'':'LIGHT');
 $('miDos').onclick=()=>{const i=pending.mods.findIndex(m=>m.t==='DOS');i<0?pending.mods.push({a:'',t:'DOS'}):pending.mods.splice(i,1);drawMods()};
 $('miAct').onclick=e=>{const b=e.target.closest('button');if(b)setAct(b.dataset.x)};
-function addMod(t,forceAllergy,free){if(!t)return;if(!forceAllergy&&!free&&!act){toast('Tap No, Add, Sub, Extra or Allergy first');return}const a=forceAllergy?'ALLERGY':act;if(pending.mods.some(m=>m.a===a&&m.t===t))return;pending.mods.push({a,t});drawMods()}
+function addMod(t,forceAllergy,free){if(!t)return;if(!forceAllergy&&!free&&!act){toast('Tap No, Add, Sub, Extra, Light or Allergy first');return}const a=forceAllergy?'ALLERGY':act;if(pending.mods.some(m=>m.a===a&&m.t===t))return;pending.mods.push({a,t});drawMods()}
 $('miIng').onclick=e=>{const b=e.target.closest('button');if(b)addMod(b.dataset.g)};
 $('miAlg').onclick=e=>{const b=e.target.closest('button');if(b)addMod(b.dataset.g,true)};
 $('miOtherAdd').onclick=()=>{addMod($('miOther').value.trim(),false,true);$('miOther').value=''};
@@ -806,9 +808,9 @@ $('send').onclick=async()=>{
  tk.map(x=>x.l).forEach(l=>{const c=l.course||1;if(prevC&&c!==prevC)rows.push({t:'='.repeat(W()),b:1},{t:''});prevC=c;
   const half=Math.floor(W()/2);wrap(`${l.qty} x ${l.name}`,half).forEach((t,k)=>rows.push({t:(k?'    ':'')+t,big:1,b:1}));
   if(l.temp)rows.push({t:'  '+l.temp.toUpperCase(),b:1,big:1,red:1});
-  l.addons.forEach(a=>wrap('  + '+a[0],half).forEach(t=>rows.push({t,b:1,big:1})));
-  (l.mods||[]).forEach(m=>{const dm=m.t==="DON'T MAKE",al=m.a==='ALLERGY'||dm;wrap((m.a==='ALLERGY'?'ALLERGY ':dm?'** ':(m.a?m.a+' ':'* '))+m.t.toUpperCase()+(dm?' **':''),half-2).forEach((t,k)=>rows.push({t:(k?'    ':'  ')+t,b:1,big:1,red:al?1:0}))});
-  if(l.note)wrap((l.allergy?'!! ALLERGY: ':'  * ')+l.note,Math.floor(W()/2)).forEach(t=>rows.push({t,red:l.allergy||0,b:1,big:1}));
+  l.addons.forEach(a=>wrap('  + '+a[0],half).forEach(t=>rows.push({t,b:1,big:1,red:1})));
+  (l.mods||[]).forEach(m=>{const dm=m.t==="DON'T MAKE",al=1;wrap((m.a==='ALLERGY'?'ALLERGY ':dm?'** ':(m.a?m.a+' ':'* '))+m.t.toUpperCase()+(dm?' **':''),half-2).forEach((t,k)=>rows.push({t:(k?'    ':'  ')+t,b:1,big:1,red:al?1:0}))});
+  if(l.note)wrap((l.allergy?'!! ALLERGY: ':'  * ')+l.note,Math.floor(W()/2)).forEach(t=>rows.push({t,red:1,b:1,big:1}));
   rows.push({t:''})});
  {let u=rows.slice(st0).reduce((a,r)=>a+(r.big?2:1),0);while(u<15){rows.push({t:''});u++}}
  if(cur.lines.some(l=>l.sent&&!l.bar))rows.push({t:'(Add-on to earlier order)',red:1});
