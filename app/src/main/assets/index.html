@@ -130,7 +130,7 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .chk{display:flex;gap:10px;align-items:center;margin:8px 0}.chk input{width:24px;min-height:24px}
 small{color:var(--mute)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:10;max-width:90vw}
-.cats{grid-row:2}.grid{grid-row:3}.coursebar{grid-row:4;grid-column:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px 14px;background:#121110;border-top:1px solid #333}
+.cats{grid-row:2}.grid{grid-row:3}.coursebar{grid-row:4;grid-column:1;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 20px)/3);gap:10px;padding:10px 14px;background:#121110;border-top:1px solid #333;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-padding:0 14px}.coursebar::-webkit-scrollbar{display:none}.coursebar button{scroll-snap-align:start}.coursebar button.cx{font-size:15px;letter-spacing:1px}
 .coursebar button{background:var(--card);border:2px solid transparent;min-height:58px;font-size:20px;font-weight:800;letter-spacing:2px;line-height:1}
 .coursebar button small{display:block;font-size:11px;letter-spacing:0;font-weight:600;color:var(--mute);margin-top:4px}
 .coursebar button.on{border-color:var(--ember);background:#3a2420}.coursebar button.on small{color:#ffb4a3}
@@ -225,7 +225,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.43</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.44</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -295,7 +295,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   </header>
   <nav class="cats" id="cats"></nav>
   <main class="grid" id="grid"></main>
-  <div class="coursebar" id="cbar"><button data-c="1">*****<small>Course 1</small></button><button data-c="2">******<small>Course 2</small></button><button data-c="3">*******<small>Course 3</small></button></div>
+  <div class="coursebar" id="cbar"><button data-c="1">*****<small>Course 1</small></button><button data-c="2">******<small>Course 2</small></button><button data-c="3">*******<small>Course 3</small></button><button data-c="4" class="cx">********<small>Course 4</small></button><button data-c="5" class="cx">*********<small>Course 5</small></button><button data-c="6" class="cx">**********<small>Course 6</small></button><button data-c="7" class="cx">***********<small>Course 7</small></button><button data-c="8" class="cx">************<small>Course 8</small></button></div>
   <aside class="ticket">
     <div class="thead">
       <div><label for="tbl">Table</label><input id="tbl" inputmode="numeric" placeholder="e.g. 12"></div>
@@ -902,7 +902,7 @@ function showFloor(){
  $('togo').innerHTML=(Object.keys(own).length?`<div class="legend">${Object.values(own).map(o=>`<span><i style="background:${o.color}"></i>${esc(o.name.split(' ')[0])}</span>`).join('')}</div>`:'')+Object.values(tabs).filter(t=>t.type==='To go'&&t.lines.length).map(t=>`<button class="pill" style="background:${ownerInfo(t).color};color:#fff" data-id="${esc(t.id)}">To go · ${t.lines.length} items · ${money(t.lines.reduce((a,l)=>a+lineTotal(l),0))}</button>`).join('');
  view('floor');
 }
-function setCourse(c){course=c;[...$('cbar').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===c))}
+function setCourse(c){course=c;[...$('cbar').children].forEach(b=>b.classList.toggle('on',+b.dataset.c===c));if(c===1)$('cbar').scrollLeft=0}
 $('cbar').onclick=e=>{const b=e.target.closest('button');if(b)setCourse(+b.dataset.c)};
 function openOrder(t){cur=t;cat=-1;setCourse(1);renderCats();renderGrid();renderTicket();view('order')}
 $('ftabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;page=+b.dataset.p;$('plan').scrollTo({left:page*$('plan').clientWidth,behavior:'smooth'})};
