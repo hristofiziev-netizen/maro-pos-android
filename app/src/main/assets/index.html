@@ -222,7 +222,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.37</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.38</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -556,7 +556,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const money=n=>'$'+n.toFixed(2);
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const SYNCK={'maro.sales':1,'maro.punches':1,'maro.emps':1,'maro.contacts':1,'maro.tabs':1,'maro.menu':1,'maro.pins':1};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SYNCK[k]){clearTimeout(window.__syncT);window.__syncT=setTimeout(()=>{try{window.syncTick&&window.syncTick()}catch(e){}},400)}};
 const _mm=load('maro.menu',null);
 const MENU=_mm&&_mm.menu||JSON.parse(JSON.stringify(MENU_DEFAULT)),ING=_mm&&_mm.ing||JSON.parse(JSON.stringify(ING_DEFAULT));
 if(_mm&&!localStorage.getItem('maro.seed.pasta1')){try{MENU.forEach(m=>{const kids=/kid/i.test(m.c||'');(m.items||[]).forEach(it=>{if(!Array.isArray(it))return;
@@ -1458,7 +1459,7 @@ const gwName=()=>gwFn()==='nmi'?'NMI':'Authorize.net';
 async function anet(action,p){const tk=await cloudToken();
  const r=await fetch(CLOUD.url+'/functions/v1/'+gwFn(),{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},body:JSON.stringify(Object.assign({action},p||{}))});
  const j=await r.json().catch(()=>({ok:false,message:'No answer from the payment server'}));if(r.status===401)throw new Error('This tablet is not authorized for payments — sign in again in Settings');return j}
-function drawCloud(){const on=!!cloudS;$('clForm').hidden=on;$('clOn').hidden=!on;$('clStat').textContent=on?'Signed in as '+cloudS.email:'Not signed in. Card processing, cloud backup and email receipts need this.'}
+function drawCloud(){const on=!!cloudS;$('clForm').hidden=on;$('clOn').hidden=!on;const S=window.__sync||{};$('clStat').textContent=on?'Signed in as '+cloudS.email+' · Sync: '+(S.err?'problem — '+S.err:S.at?'on, last synced '+fT(S.at):'starting…'):'Not signed in. Card processing, sync between devices, backup and email receipts need this.'}
 $('clIn').onclick=async()=>{try{keepSession(await cloudAuth('token?grant_type=password',{email:$('clEmail').value.trim(),password:$('clPw').value}));$('clPw').value='';drawCloud();toast('Signed in ✓')}catch(e){toast('Sign-in failed: '+e.message,4000)}};
 $('clUp').onclick=async()=>{const email=$('clEmail').value.trim(),pw=$('clPw').value;if(pw.length<8){toast('Password must be at least 8 characters');return}
  try{const j=await cloudAuth('signup',{email,password:pw});if(j.access_token){keepSession(j);drawCloud();toast('Account created ✓')}else toast('Check '+email+' for a confirmation email, tap the link, then Sign in here',6000)}catch(e){toast('Could not create account: '+e.message,4000)}};
@@ -1501,6 +1502,54 @@ function runTax(){if(!$('txFrom').value)txPreset('tm');
    {t:P('Checks',String(L.n))},{t:P('Taxable sales',money(L.taxable))},{t:P('Tax-exempt sales',money(L.exempt))},{t:P('Gift certificates sold',money(L.gift))},{t:P('Tax rate',L.rate+'%')},line,
    {t:P('Tax charged',money(L.tax))},...(L.refTax?[{t:P('Less tax on refunds','-'+money(L.refTax))}]:[]),{t:P('SALES TAX COLLECTED',money(L.net)),b:1},line];
   try{await printRows(rows,'receipt');toast('Tax report sent to printer ✓')}catch(e){fail(e)}}}
+
+
+/* ---------- cloud sync between devices (last save wins) ---------- */
+const SY={arr:[['maro.sales','sale',x=>x.id],['maro.punches','punch',x=>x.id],['maro.emps','emp',x=>x.id],['maro.contacts','contact',x=>x.kind+':'+String(x.to||'').toLowerCase()]]};
+function syHash(o){const t=JSON.stringify(o);let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h+':'+t.length}
+function syState(){return load('maro.sync',{last:null,h:{}})}
+function syLocal(){const m={};
+ SY.arr.forEach(([k,kind,key])=>load(k,[]).forEach(x=>{if(x&&key(x)!=null)m[kind+':'+key(x)]={kind,data:x}}));
+ Object.values(load('maro.tabs',{})).forEach(t=>{if(t&&t.id&&t.lines&&t.lines.length)m['tab:'+t.id]={kind:'tab',data:t}});
+ const mm=load('maro.menu',null);if(mm)m['doc:menu']={kind:'doc',data:mm};
+ const pp=load('maro.pins',null);if(pp)m['doc:pins']={kind:'doc',data:pp};return m}
+async function syFetch(path,opt){const tk=await cloudToken();const r=await fetch(CLOUD.url+'/rest/v1/'+path,Object.assign({},opt||{},{headers:Object.assign({apikey:CLOUD.key,Authorization:'Bearer '+tk,'Content-Type':'application/json'},(opt&&opt.headers)||{})}));
+ if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.message||('HTTP '+r.status))}return r.status===204?null:r.json().catch(()=>null)}
+const rawSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+async function syPush(st){const loc=syLocal(),up=[];
+ for(const [id,r] of Object.entries(loc)){const h=syHash(r.data);if(st.h[id]!==h){up.push({id,kind:r.kind,data:r.data,deleted:false});st.h[id]=h}}
+ for(const id of Object.keys(st.h))if(!loc[id]){up.push({id,kind:id.split(':')[0],data:{},deleted:true});delete st.h[id]}
+ for(let i=0;i<up.length;i+=200)await syFetch('records?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(up.slice(i,i+200))});
+ return up.length}
+function syApply(rows,st){let floor=false,menu=false,emps=false;const C={};const get=k=>C[k]||(C[k]=load(k,k==='maro.tabs'?{}:[]));
+ const editing=document.body.dataset.v==='order'&&cur?'tab:'+cur.id:'';
+ for(const row of rows){const id=row.id,kind=row.kind;
+  if(row.deleted){if(!(id in st.h)&&!syLocal()[id])continue;}
+  else if(st.h[id]===syHash(row.data))continue;
+  if(id===editing){if(row.deleted){toast('This table was closed on another device',3500);delete tabs[cur.id];cur=blank();setTimeout(showFloor,50)}else{st.h[id]='stale';continue}}
+  if(kind==='tab'){const T=get('maro.tabs'),k=id.slice(4);if(row.deleted)delete T[k];else T[k]=row.data;floor=true}
+  else if(kind==='doc'){if(id==='doc:menu'&&!row.deleted){rawSave('maro.menu',row.data);menu=true}if(id==='doc:pins'&&!row.deleted){rawSave('maro.pins',row.data);pins=Object.assign({pos:'3333',admin:'1111'},row.data)}}
+  else{const d=SY.arr.find(a=>a[1]===kind);if(!d)continue;const A=get(d[0]),key=id.slice(kind.length+1),i=A.findIndex(x=>x&&String(d[2](x))===key);
+   if(row.deleted){if(i>=0)A.splice(i,1)}else if(i>=0)A[i]=row.data;else A.push(row.data);if(kind==='emp')emps=true;if(kind==='sale')floor=true}
+  if(row.deleted)delete st.h[id];else st.h[id]=syHash(row.data)}
+ Object.entries(C).forEach(([k,v])=>rawSave(k,v));
+ if(C['maro.tabs']){const keep=editing&&tabs[cur.id];tabs=load('maro.tabs',{});if(keep)tabs[cur.id]=cur}
+ if(menu){const mm=load('maro.menu',null);if(mm&&mm.menu){MENU.splice(0,MENU.length,...mm.menu);Object.keys(ING).forEach(k=>delete ING[k]);Object.assign(ING,mm.ing||{});if(cat>=MENU.length)cat=-1;try{renderCats();renderGrid()}catch(e){}}}
+ if(emps)syEmpFix();
+ if(floor&&document.body.dataset.v==='floor')showFloor()}
+function syEmpFix(){const es=load('maro.emps',[]);const by={};es.forEach(e=>{(by[e.pin]=by[e.pin]||[]).push(e)});let ch=false;const map={};
+ Object.values(by).forEach(g=>{if(g.length<2)return;g.sort((a,b)=>String(a.id)<String(b.id)?-1:1);g.slice(1).forEach(e=>{map[e.id]=g[0].id});ch=true});
+ if(!ch)return;save('maro.emps',es.filter(e=>!map[e.id]));const ps=load('maro.punches',[]);let pc=false;ps.forEach(x=>{if(map[x.emp]){x.emp=map[x.emp];pc=true}});
+ const seen={};const ps2=ps.filter(x=>{if(seen[x.id])return false;seen[x.id]=1;return true});if(pc||ps2.length!==ps.length)save('maro.punches',ps2)}
+async function syPull(st){let n=0;for(let loop=0;loop<20;loop++){const since=st.last?new Date(new Date(st.last).getTime()-30000).toISOString():null;
+  const rows=await syFetch('records?select=id,kind,data,deleted,updated_at&order=updated_at.asc,id.asc&limit=500'+(since?'&updated_at=gt.'+encodeURIComponent(since):'')+(loop?'&offset='+loop*500:''));
+  if(!rows||!rows.length)break;syApply(rows,st);n+=rows.length;const mx=rows[rows.length-1].updated_at;if(rows.length<500){st.last=mx>(st.last||'')?mx:st.last;break}}
+ return n}
+let syBusy=false;
+window.syncTick=async function(){if(syBusy||!cloudS)return;syBusy=true;const S=window.__sync=window.__sync||{};
+ try{const st=syState();await syPush(st);rawSave('maro.sync',st);await syPull(st);rawSave('maro.sync',st);await syPush(st);rawSave('maro.sync',st);S.at=Date.now();S.err=''}
+ catch(e){S.err=String(e.message||e).slice(0,80)}finally{syBusy=false}};
+setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 
 /* ---------- receipt outbox: email now, text later ---------- */
 function receiptText(tab){return billRows(true,tab,42).filter(r=>!r.logo&&!r.qr).map(r=>{const t=r.t||'';return r.c?' '.repeat(Math.max(0,Math.floor((42-t.length)/2)))+t:t}).join('\n')}
