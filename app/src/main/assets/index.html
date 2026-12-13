@@ -209,6 +209,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .togo{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 14px}
 .rkind{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rkind button{min-height:84px;font-size:20px;font-weight:700;border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid transparent}.rkind button small{font-size:13px;font-weight:400;color:var(--mute)}.rkind button.on{border-color:var(--ember);background:rgba(217,71,43,.15)}
 .mirow2{display:flex;gap:8px;margin:0 0 12px}.mirow2 button{flex:0 0 auto;background:var(--card);color:#fff;font-weight:800;font-size:15px;min-height:48px;padding:0 18px;border-radius:12px}.mirow2 button[hidden]{display:none}#miDM.on{background:#c8462a;color:#fff}#miDos.on{background:#3f9b63;color:#fff}
+#optT.sauceg{grid-template-columns:repeat(3,minmax(0,1fr))}#optT.sauceg button{min-height:70px;font-size:18px}
 #optT{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#optT button{min-height:88px;padding:4px;font-size:19px;font-weight:700;border-radius:14px;line-height:1.15}
 @media (max-width:520px){#optT{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
@@ -220,7 +221,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.34</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.35</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -371,7 +372,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div id="iWineW" class="wgrid"><div><label for="iG">Glass $</label><input id="iG" type="number" inputmode="decimal" step="0.01"></div><div><label for="iB">Bottle $</label><input id="iB" type="number" inputmode="decimal" step="0.01"></div><div><label for="iT">To-go $</label><input id="iT" type="number" inputmode="decimal" step="0.01"></div></div>
   <small id="iWineH" style="color:var(--mute)">Leave a price blank if that size isn't offered.</small>
   <div id="iOptW"><label for="iOpts">Size / option choices — one per line, name then price (e.g. "8oz 169"). Leave empty for none.</label><textarea id="iOpts" rows="2"></textarea></div>
-  <div class="pitems" id="iFlags"><label><input type="checkbox" id="iTemp"> Ask for temperature</label><label><input type="checkbox" id="iAdd"> Offer add-ons (lobster, shrimp, crab)</label><label><input type="checkbox" id="iTruf"> Truffle option</label></div>
+  <div class="pitems" id="iFlags"><label><input type="checkbox" id="iTemp"> Ask for temperature</label><label><input type="checkbox" id="iAdd"> Offer add-ons (lobster, shrimp, crab)</label><label><input type="checkbox" id="iSauce"> Pasta sauce choice + chicken</label><label><input type="checkbox" id="iTruf"> Truffle option</label></div>
   <label for="iIng">Ingredients (for No / Sub / Extra) — separate with commas</label><textarea id="iIng" rows="3"></textarea>
   <div class="row" style="flex-wrap:wrap;margin-top:12px"><button id="iDel" style="color:#ff8a7a">Delete item</button><span style="flex:1"></span><button id="iCancel">Cancel</button><button class="pri" id="iSave">Save</button></div>
 </div></div>
@@ -456,6 +457,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 <script>
 {
 const TEMP=['Rare','Med rare','Medium','Med well','Well done'];
+const SAUCES=['Butter & cheese','Tomato sauce','Pink sauce','Pesto sauce','Bolognese','Alfredo'];
 const ST={temp:true,addons:true}, T={temp:true};
 /* wine: glass / bottle / to-go bottle (0 = not offered) */
 const WN=(n,g,b,t)=>{const z=[];if(g)z.push(['Glass',g]);if(b)z.push(['Bottle',b]);if(t)z.push(['To-go bottle',t]);return[n,(g||b),{sizes:z,wine:true}]};
@@ -467,7 +469,7 @@ const MENU_DEFAULT=[
  {c:'Salads',bg:'#e0613a',items:[['Green Salad',15],['Chopped Wedge Salad',17],['Maro Grilled Octopus Salad',28],['Blueberry & Gorgonzola Salad',16],['---'],
   ['Strawberry Salad',15],['Maro Salad',15],['Special Salad',20],['Mark\'s Salad',17]]},
  {c:'Risotti & Pasta',bg:'#f4c430',fg:'#1a1816',items:[['Fettuccine Pescatora',45],['Spaghetti alla Checca',29],['Mushroom Ravioli',31],['Cavatelli Boscaiola',32],
-  ['Beef Ravioli',34],['Spaghetti Carbonara',29],['Risotto Gorgonzola',29],['Risotto Pescatora',30],['Risotto Salsiccia e Funghi',28],['Plain Pasta',18],['---'],
+  ['Beef Ravioli',34],['Spaghetti Carbonara',29],['Risotto Gorgonzola',29],['Risotto Pescatora',30],['Risotto Salsiccia e Funghi',28],['Plain Pasta',18,{sauce:true}],['---'],
   ['Risotto Pomodoro & Burrata',29],['Penne Bolognese',39],['Penne Puttanesca',35],['Penne Vodka Chicken',39],['Penne Pomodoro',30],
   ['Rigatoni Alfredo Chicken Mushroom',39],['Rigatoni Amatriciana',35],['Rigatoni Salsiccia',37],['Spaghetti Pesto Gamberi',40],['Special Pasta',36],['Penne Boscaiola',32]]},
  {c:'Entrees',bg:'#0a4fd6',items:[
@@ -477,7 +479,7 @@ const MENU_DEFAULT=[
   ['Organic Rotisserie Chicken',39],['Salmon',42],['Maro\'s Burger',26,T],['Estofado',47],['Branzino',47],
   ['Lobster Tail',35],['4 Shrimp',24],['King Crab Legs',48],['---'],
   ['Side of',13,{sizes:[['Potatoes',13],['Vegetables',13]]}],['Chicken Milanese',35],['Maro\'s Special Chicken',33],['Tenderloin Medallions',null]]},
- {c:'Kids\' Menu',bg:'#c93bbf',items:[['Kids\' Alfredo Pasta',15],['Kids\' Burger',15],['Kids\' Grilled Cheese',15]]},
+ {c:'Kids\' Menu',bg:'#c93bbf',items:[['Kids Pasta',15,{sauce:true}],['Kids\' Burger',15],['Kids\' Grilled Cheese',15]]},
  {c:'Dessert',bg:'#2b8fe6',items:[['Banana Bread Pudding',15],['Flourless Chocolate',15],['Panna Cotta',15],['Cannoli',15],['Mixed Berries',16],['Crème Brûlée',15],['Caramel',15],['Tiramisu',16]]},
  {c:'Open Food',bg:'#d7ebe4',fg:'#1a1816',open:'food'},
  {c:'Open Drinks',bg:'#dde3ea',fg:'#1a1816',open:'drink',bar:true},
@@ -544,7 +546,7 @@ const ING_DEFAULT={
  'Maro\'s Burger':['Brioche bun','Bacon','White cheddar','Lettuce','Tomato','Red onions','Garlic aioli','Avocado','Potatoes'],
  'Estofado':['Carrots','Celery','Onions','Potatoes','Malbec reduction'],
  'Branzino':['Herbs','Olive oil','Roasted vegetables','Potatoes'],
- 'Kids\' Alfredo Pasta':['Alfredo sauce','Parmesan'],
+ 'Kids Pasta':['Parmesan'],
  'Kids\' Burger':['Bun','Cheese','Lettuce','Tomato'],
  'Kids\' Grilled Cheese':['Bread','Cheese']
 };
@@ -556,6 +558,10 @@ const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const _mm=load('maro.menu',null);
 const MENU=_mm&&_mm.menu||JSON.parse(JSON.stringify(MENU_DEFAULT)),ING=_mm&&_mm.ing||JSON.parse(JSON.stringify(ING_DEFAULT));
+if(_mm&&!localStorage.getItem('maro.seed.pasta1')){try{MENU.forEach(m=>{const kids=/kid/i.test(m.c||'');(m.items||[]).forEach(it=>{if(!Array.isArray(it))return;
+  if(kids&&/^(kids'? )?(alfredo )?pasta$|^kids'? alfredo pasta$/i.test(it[0])){if(ING[it[0]]){ING['Kids Pasta']=ING[it[0]];delete ING[it[0]]}it[0]='Kids Pasta'}
+  if(it[0]==='Plain Pasta'||it[0]==='Kids Pasta'){it[2]=Object.assign({},it[2]||{},{sauce:true})}})});save('maro.menu',{menu:MENU,ing:ING})}catch(e){}}
+try{localStorage.setItem('maro.seed.pasta1','1')}catch(e){}
 
 let cfg=Object.assign({ip:'192.168.0.142',rip:'192.168.0.28',rcols:48,tax:7.75,svc:20,cols:40},load('maro.cfg',{}));
 let curUser=null;let tabs=load('maro.tabs',{});
@@ -610,6 +616,7 @@ function openItem(it,editIdx){
  if(l&&l.note&&!(l.mods||[]).length)pending.mods.push({a:l.allergy?'ALLERGY':'',t:l.note});
  let h='';
  if(o.sizes&&!l)h+=`<label>Choose</label><div class="opts" id="optS">${o.sizes.map((z,i)=>`<button data-s="${i}">${z[0]} · $${z[1]}</button>`).join('')}</div>`;
+ if(o.sauce)h+=`<label>Sauce</label><div class="opts sauceg" id="optT">${SAUCES.map(t=>`<button data-t="${t}" class="${pending.temp===t?'on':''}">${t}</button>`).join('')}</div><div class="opts" id="optA"><button data-ck="1" class="${pending.addons.some(x=>x[0]==='Chicken')?'on':''}">Add chicken +$8</button></div>`;
  if(o.temp)h+=`<label>Temperature</label><div class="opts" id="optT">${TEMP.map(t=>`<button data-t="${t}" class="${pending.temp===t?'on':''}">${t}</button>`).join('')}</div>`;
  if(o.addons)h+=`<label>Make it surf & turf</label><div class="opts" id="optA">${ADDONS.map((a,i)=>`<button data-a="${i}" class="${pending.addons.some(x=>x[0]===a[0])?'on':''}">${a[0]} +$${a[1]}</button>`).join('')}</div>`;
  if(o.truffle)h+=`<div class="opts" id="optA"><button data-tr="1" class="${pending.addons.some(x=>x[0]==='Truffle oil')?'on':''}">Truffle oil +$2</button></div>`;
@@ -639,6 +646,7 @@ $('miBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(b.dataset.s){const z=pending.o.sizes[+b.dataset.s];pending.size=z[0];pending.price=z[1];[...$('optS').children].forEach(x=>x.classList.toggle('on',x===b))}
  if(b.dataset.t){pending.temp=b.dataset.t;[...$('optT').children].forEach(x=>x.classList.toggle('on',x===b))}
  if(b.dataset.a){const a=ADDONS[b.dataset.a];const i=pending.addons.findIndex(x=>x[0]===a[0]);i<0?pending.addons.push(a):pending.addons.splice(i,1);b.classList.toggle('on')}
+ if(b.dataset.ck){const i=pending.addons.findIndex(x=>x[0]==='Chicken');i<0?pending.addons.push(['Chicken',8]):pending.addons.splice(i,1);b.classList.toggle('on')}
  if(b.dataset.tr){const i=pending.addons.findIndex(x=>x[0]==='Truffle oil');i<0?pending.addons.push(['Truffle oil',2]):pending.addons.splice(i,1);b.classList.toggle('on')}});
 $('miCancel').onclick=()=>$('mItem').classList.remove('on');
 $('miRemove').onclick=()=>{cur.lines.splice(pending.edit,1);$('mItem').classList.remove('on');persist();renderTicket()};
@@ -647,6 +655,7 @@ $('miAdd').onclick=()=>{
  if(pending.edit!=null&&(cur.lines[pending.edit].sent||cur.lines[pending.edit].bar)){$('mItem').classList.remove('on');return}
  if(pending.o.sizes&&!pending.size){toast('Pick a size');return}
  if(pending.o.temp&&!pending.temp){toast('Pick a temperature');return}
+ if(pending.o.sauce&&!pending.temp){toast('Pick a sauce');return}
  if(pending.edit!=null){const l=cur.lines[pending.edit];l.temp=pending.temp;l.addons=pending.addons;l.mods=pending.mods;l.note='';l.allergy=false;
   $('mItem').classList.remove('on');persist();renderTicket();return}
  if(pending.size)pending.name=pending.name+' '+pending.size;
@@ -659,7 +668,7 @@ $('grid').onclick=e=>{const t=e.target.closest('.ctile');
  if(t){const m=MENU[+t.dataset.c];if(m.open){openCustom(m.open);return}cat=+t.dataset.c;renderCats();renderGrid();return}
  const b=e.target.closest('.item');if(!b)return;const it=MENU[cat].items[b.dataset.i];if(it[1]==null){openCustom('food');$('oTitle').textContent=it[0];$('oName').value=it[0];setTimeout(()=>$('oPrice').focus(),60);return}
  const o=it[2]||{};if(o.wine){openWine(it);return}
- if(!o.temp&&!o.sizes&&!o.addons&&!o.truffle){cur.lines.push({name:it[0],base:it[0],mods:[],price:it[1],temp:'',addons:[],note:'',allergy:false,qty:1,sent:false,course,bar:!!MENU[cat].bar,cat:MENU[cat].c});persist();renderTicket();toast(it[0]+' added',1200);return}
+ if(!o.temp&&!o.sizes&&!o.addons&&!o.truffle&&!o.sauce){cur.lines.push({name:it[0],base:it[0],mods:[],price:it[1],temp:'',addons:[],note:'',allergy:false,qty:1,sent:false,course,bar:!!MENU[cat].bar,cat:MENU[cat].c});persist();renderTicket();toast(it[0]+' added',1200);return}
  openItem(it)};
 function openWine(it){const z=it[2].sizes,main=z.filter(x=>x[0]!=='To-go bottle'),tg=z.find(x=>x[0]==='To-go bottle');
  $('wName').textContent=it[0];
@@ -1280,7 +1289,7 @@ function openItemEd(ci,ii){const cats=menuCats();if(ci<0)ci=cats[0][1];
  $('iName').value=it[0];$('iPrice').value=it[1]==null?'':it[1];
  const z=k=>(o.sizes||[]).find(x=>x[0]===k);$('iG').value=z('Glass')?z('Glass')[1]:'';$('iB').value=z('Bottle')?z('Bottle')[1]:'';$('iT').value=z('To-go bottle')?z('To-go bottle')[1]:'';
  $('iOpts').value=o.wine?'':(o.sizes||[]).map(x=>x[0]+' '+x[1]).join('\n');
- $('iTemp').checked=!!o.temp;$('iAdd').checked=!!o.addons;$('iTruf').checked=!!o.truffle;
+ $('iTemp').checked=!!o.temp;$('iAdd').checked=!!o.addons;$('iTruf').checked=!!o.truffle;$('iSauce').checked=!!o.sauce;
  $('iIng').value=(ING[it[0]]||[]).join(', ');
  fillSecs(ci,ii>=0?secOf(MENU[ci],ii):'');$('mIEd').classList.add('on');if(ii<0)setTimeout(()=>$('iName').focus(),60)}
 $('iCat').onchange=()=>fillSecs(+$('iCat').value,'');
@@ -1297,7 +1306,7 @@ $('iSave').onclick=()=>{const name=$('iName').value.trim().replace(/\s+/g,' ');i
  else{const pr=num($('iPrice').value);if(pr!=null&&!(pr>=0)){toast('Price must be a number');return}
   const opts=$('iOpts').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const mm=l.match(/^(.*?)\s*\$?\s*(\d+(?:\.\d+)?)$/);return mm?[mm[1].trim(),+mm[2]]:null});
   if(opts.some(x=>!x||!x[0])){toast('Each choice needs a name and a price, e.g. "8oz 169"');return}
-  const o={};if($('iTemp').checked)o.temp=true;if($('iAdd').checked)o.addons=true;if($('iTruf').checked)o.truffle=true;if(opts.length)o.sizes=opts;
+  const o={};if($('iTemp').checked)o.temp=true;if($('iAdd').checked)o.addons=true;if($('iTruf').checked)o.truffle=true;if($('iSauce').checked)o.sauce=true;if(opts.length)o.sizes=opts;
   item=Object.keys(o).length?[name,pr!=null?pr:(opts[0]?opts[0][1]:null),o]:[name,pr]}
  const ing=$('iIng').value.split(',').map(x=>x.trim()).filter(Boolean);
  const sec=$('iSecW').hidden?'':$('iSec').value;
