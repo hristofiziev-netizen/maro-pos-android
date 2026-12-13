@@ -224,7 +224,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .item.lim{background:#f6c9c1!important;color:#3a1410!important}.item.lim span{color:#7a3a30!important}.item.lim .left{display:block;font-style:normal;font-weight:900;font-size:18px;margin-top:4px;color:#b3261e}.item.out,.item.lim.out{background:#3a3836!important;color:#8d8781!important;opacity:1}.item.out span{color:#6f6a65!important}.item.out .left{color:#cfc8c0!important;font-size:15px;text-transform:uppercase;letter-spacing:.5px}
 .e86c{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.e86c button{background:var(--card);padding:0 16px;min-height:48px;font-weight:700;border-radius:12px}.e86c button.on{background:var(--ember);color:#fff}
 .e86i{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.e86i button{background:var(--card);min-height:72px;border-radius:14px;text-align:left;padding:10px 12px;font-weight:700;display:flex;flex-direction:column;justify-content:space-between}.e86i button small{font-weight:800;color:var(--mute)}.e86i button.lim{background:#f6c9c1;color:#3a1410}.e86i button.lim small{color:#b3261e}.e86i button.out{background:#3a3836;color:#8d8781}.e86i button.out small{color:#cfc8c0}
-.harow{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px}.harow>div{flex:1}.harow b{font-size:20px;display:block}.harow small{color:var(--mute)}.tgl{width:64px;height:36px;min-height:0;border-radius:18px;background:#4a4642;position:relative;padding:0;flex:none}.tgl i{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .15s}.tgl.on{background:#3f9b63}.tgl.on i{left:32px}
+.harow{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:10px}.harow>div{flex:1}.harow.hm{cursor:pointer}.harow b{font-size:20px;display:block}.harow small{color:var(--mute)}.tgl{width:64px;height:36px;min-height:0;border-radius:18px;background:#4a4642;position:relative;padding:0;flex:none}.tgl i{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .15s}.tgl.on{background:#3f9b63}.tgl.on i{left:32px}
 </style>
 </head>
 <body>
@@ -234,7 +234,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.58</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.59</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -580,7 +580,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const money=n=>'$'+n.toFixed(2);
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
-const SYNCK={'maro.online':1,'maro.86':1,'maro.86u':1,'maro.sales':1,'maro.punches':1,'maro.emps':1,'maro.contacts':1,'maro.tabs':1,'maro.menu':1,'maro.pins':1};
+const SYNCK={'maro.hamenu':1,'maro.online':1,'maro.86':1,'maro.86u':1,'maro.sales':1,'maro.punches':1,'maro.emps':1,'maro.contacts':1,'maro.tabs':1,'maro.menu':1,'maro.pins':1};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SYNCK[k]){clearTimeout(window.__syncT);window.__syncT=setTimeout(()=>{try{window.syncTick&&window.syncTick()}catch(e){}},400)}};
 const _mm=load('maro.menu',null);
 const MENU=_mm&&_mm.menu||JSON.parse(JSON.stringify(MENU_DEFAULT)),ING=_mm&&_mm.ing||JSON.parse(JSON.stringify(ING_DEFAULT));
@@ -1028,6 +1028,8 @@ function seeAmt(t){return !!(curUser&&curUser.mgr)||ownerInfo(t).id===(curUser?c
 async function mayOpen(t){if(curUser&&curUser.mgr)return true;const me=curUser?curUser.id:'house',o=ownerInfo(t);if(o.id===me)return true;
  const v=await askPin((t.type==='To go'?'To go':'Table '+t.table)+' belongs to '+o.name,'Enter '+o.name.split(' ')[0]+'’s PIN or a manager PIN to open it.');if(v==null)return false;
  if(v===pins.admin||(o.pin&&v===o.pin))return true;toast('Wrong PIN — this table belongs to '+o.name,3000);return false}
+function askText(title,p,val){return new Promise(r=>{$('askT').textContent=title;$('askP').innerHTML=`${esc(p)}<input id="askIn" style="margin-top:10px">`;$('askIn').value=val||'';$('mAsk').classList.add('on');setTimeout(()=>{const a=$('askIn');if(a)a.focus()},50);
+ $('askYes').onclick=()=>{const v=$('askIn').value;$('mAsk').classList.remove('on');$('askP').textContent='';r(v)};$('askNo').onclick=()=>{$('mAsk').classList.remove('on');$('askP').textContent='';r(null)}})}
 function askNum(title,p){return new Promise(r=>{$('askT').textContent=title;$('askP').innerHTML=`${esc(p)}<input id="askIn" type="number" inputmode="decimal" style="margin-top:10px">`;$('mAsk').classList.add('on');setTimeout(()=>{const a=$('askIn');if(a)a.focus()},50);
  $('askYes').onclick=()=>{const v=$('askIn').value;$('mAsk').classList.remove('on');$('askP').textContent='';r(v)};$('askNo').onclick=()=>{$('mAsk').classList.remove('on');$('askP').textContent='';r(null)}})}
 document.querySelectorAll('.ptend').forEach(g=>g.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const type=b.dataset.pt;let t=totals();
@@ -1198,9 +1200,20 @@ $('shCopy').onclick=async()=>{try{await navigator.clipboard.writeText(APP_URL);t
 $('shPrint').onclick=async()=>{try{await printRows([{logo:1},{t:'Download the Maro POS app',b:1,c:1},{qr:1},{t:'Scan with an Android camera',c:1}],'receipt');toast('QR code sent to the receipt printer ✓')}catch(e){fail(e)}};
 $('aBackBtn').onclick=aHome;
 $('adLock').onclick=()=>view('lock');
-const HA_LIST=['Grubhub','DoorDash','Uber Eats'];
-function drawHA(){const ON=load('maro.online',{});$('haList').innerHTML=HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n!=='Grubhub'?' (email reader coming soon)':''}</small></div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
-$('haList').onclick=async e=>{const b=e.target.closest('.tgl');if(!b)return;const n=b.dataset.n,ON=load('maro.online',{});
+const HA_LIST=['Grubhub','DoorDash','Uber Eats'];let haOpen=null;
+function drawHA(){const ON=load('maro.online',{}),HM=load('maro.hamenu',{});
+ if(haOpen){const list=(HM[haOpen]||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  $('haList').innerHTML=`<button class="pill" data-back="1" style="margin-bottom:10px">&larr; All house accounts</button><h3 style="margin:4px 0 4px">${esc(haOpen)} menu</h3><p style="color:var(--mute);margin:0 0 10px;font-size:14px">Items are added here automatically the first time they show up in a ${esc(haOpen)} order, with the price from the email. Tap an item to change its name or price, or remove it.</p>`+
+   (list.length?list.map(it=>`<div class="harow hm" data-name="${esc(it.name)}"><div><b style="font-size:17px">${esc(it.name)}</b><small>${it.added?'Added '+fD(it.added):''}${it.seen?' · last ordered '+fD(it.seen):''}</small></div><b>${money(it.price||0)}</b></div>`).join(''):'<p style="color:var(--mute)">No items yet. They appear after the first order comes in.</p>');return}
+ $('haList').innerHTML=HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n!=='Grubhub'?' (email reader coming soon)':''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button></div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
+$('haList').onclick=async e=>{
+ if(e.target.closest('[data-back]')){haOpen=null;drawHA();return}
+ const mb=e.target.closest('[data-menu]');if(mb){haOpen=mb.dataset.menu;drawHA();return}
+ const hr=e.target.closest('.hm');if(hr){const HM=load('maro.hamenu',{}),L=HM[haOpen]||[],it=L.find(x=>x.name===hr.dataset.name);if(!it)return;
+  const nn=await askText('Edit '+it.name,'Name (blank = remove this item)',it.name);if(nn===null)return;
+  if(!nn.trim()){if(await ask('Remove '+it.name+'?','It will be added again if it shows up in a future order.')){HM[haOpen]=L.filter(x=>x!==it);save('maro.hamenu',HM);drawHA()}return}
+  const pr=await askNum('Price for '+nn.trim(),'Current: '+money(it.price||0));it.name=nn.trim();if(pr!==null&&pr!==''&&!isNaN(+pr))it.price=Math.round(+pr*100)/100;save('maro.hamenu',HM);drawHA();return}
+ const b=e.target.closest('.tgl');if(!b)return;const n=b.dataset.n,ON=load('maro.online',{});
  if(ON[n]&&!await ask('Turn off '+n+'?','New '+n+' orders will stop opening checks and printing in the kitchen until you turn it back on.'))return;
  ON[n]=!ON[n];save('maro.online',ON);drawHA();toast(n+(ON[n]?' is ON':' is OFF'),2200)};
 let c86=-1;
@@ -1216,7 +1229,7 @@ function askCount(name,start){return new Promise(r=>{let n=Math.max(0,start);$('
  const y=$('askYes'),oy=y.textContent;y.textContent='Save count';$('mAsk').classList.add('on');
  function done(){$('mAsk').classList.remove('on');$('askP').onclick=null;$('askP').textContent='';y.textContent=oy;r(res)}
  $('askYes').onclick=()=>{res=n;done()};$('askNo').onclick=()=>{res=undefined;done()}})}
-function aTab(t){$('aHome').hidden=true;$('aBack').hidden=false;$('aTitle').textContent=ATITLE[t]||'';window.scrollTo(0,0);[...$('atabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('pRep').hidden=t!=='rep';$('pTs').hidden=t!=='ts';$('pEmp').hidden=t!=='emp';$('pChk').hidden=t!=='chk';$('pMenu').hidden=t!=='menu';$('pTax').hidden=t!=='tax';$('p86').hidden=t!=='e86';if(t==='e86')draw86();$('pHA').hidden=t!=='ha';if(t==='ha')drawHA();if(t==='tax')runTax();
+function aTab(t){$('aHome').hidden=true;$('aBack').hidden=false;$('aTitle').textContent=ATITLE[t]||'';window.scrollTo(0,0);[...$('atabs').children].forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('pRep').hidden=t!=='rep';$('pTs').hidden=t!=='ts';$('pEmp').hidden=t!=='emp';$('pChk').hidden=t!=='chk';$('pMenu').hidden=t!=='menu';$('pTax').hidden=t!=='tax';$('p86').hidden=t!=='e86';if(t==='e86')draw86();$('pHA').hidden=t!=='ha';if(t==='ha'){haOpen=null;drawHA()}if(t==='tax')runTax();
  if(t==='chk')drawChecks();if(t==='menu')drawMenuAdmin();if(t==='emp')drawEmps();if(t==='ts'&&!$('tFrom').value)tsWeek(0)}
 $('atabs').onclick=e=>{const b=e.target.closest('button');if(b)aTab(b.dataset.t)};
 
@@ -1612,7 +1625,7 @@ function syLocal(){const m={};
  Object.values(load('maro.tabs',{})).forEach(t=>{if(t&&t.id&&t.lines&&t.lines.length)m['tab:'+t.id]={kind:'tab',data:t}});
  const mm=load('maro.menu',null);if(mm)m['doc:menu']={kind:'doc',data:mm};
  const pp=load('maro.pins',null);if(pp)m['doc:pins']={kind:'doc',data:pp};
- m['doc:86']={kind:'doc',data:load('maro.86',{})};const ON=load('maro.online',null);if(ON)m['doc:online']={kind:'doc',data:ON};const U=load('maro.86u',{});if(U[DEV])m['doc:86u:'+DEV]={kind:'doc',data:U[DEV]};return m}
+ m['doc:86']={kind:'doc',data:load('maro.86',{})};const ON=load('maro.online',null);if(ON)m['doc:online']={kind:'doc',data:ON};const HM=load('maro.hamenu',null);if(HM)m['doc:hamenu']={kind:'doc',data:HM};const U=load('maro.86u',{});if(U[DEV])m['doc:86u:'+DEV]={kind:'doc',data:U[DEV]};return m}
 async function syFetch(path,opt){const tk=await cloudToken();const r=await fetch(CLOUD.url+'/rest/v1/'+path,Object.assign({},opt||{},{headers:Object.assign({apikey:CLOUD.key,Authorization:'Bearer '+tk,'Content-Type':'application/json'},(opt&&opt.headers)||{})}));
  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.message||('HTTP '+r.status))}return r.status===204?null:r.json().catch(()=>null)}
 const rawSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -1650,7 +1663,8 @@ function syApply(rows,st){let floor=false,menu=false,emps=false,tabsCh=false,men
  for(const row of rows){const id=row.id,kind=row.kind;
   if(kind!=='tab'){
    if(row.deleted){if(!(id in st.h)&&!syLocal()[id])continue}else if(st.h[id]===syHash(row.data))continue;
-   if(kind==='doc'&&id==='doc:online'){if(!row.deleted)rawSave('maro.online',row.data);try{if(!$('pHA').hidden)drawHA()}catch(e){}}
+   if(kind==='doc'&&id==='doc:hamenu'){if(!row.deleted)rawSave('maro.hamenu',row.data);try{if(!$('pHA').hidden)drawHA()}catch(e){}}
+   else if(kind==='doc'&&id==='doc:online'){if(!row.deleted)rawSave('maro.online',row.data);try{if(!$('pHA').hidden)drawHA()}catch(e){}}
    else if(kind==='doc'&&id==='doc:86'){rawSave('maro.86',row.deleted?{}:row.data);menu86=true}
    else if(kind==='doc'&&id.startsWith('doc:86u:')){const dv=id.slice(8);if(dv!==DEV){const U=load('maro.86u',{});if(row.deleted)delete U[dv];else U[dv]=row.data;rawSave('maro.86u',U);menu86=true}}
    else if(kind==='doc'){if(id==='doc:menu'&&!row.deleted){rawSave('maro.menu',row.data);menu=true}if(id==='doc:pins'&&!row.deleted){rawSave('maro.pins',row.data);pins=Object.assign({pos:'3333',admin:'1111'},row.data)}}
