@@ -73,7 +73,7 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .cust .smalls{display:flex;justify-content:center;gap:28px;margin-top:6px}
 .cust h2{color:#e8f1ff;text-align:left}.cust input{background:#16222f;border-color:#2f4a66;color:#fff;font-size:20px;min-height:56px}
 .okmark{width:110px;height:110px;margin:8px auto 0;border-radius:50%;background:#3f9b63;color:#fff;font-size:68px;line-height:110px;font-weight:800;animation:pop .35s ease-out}@keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
-.nmiF{max-width:520px;margin:10px auto;text-align:left}.nmiF label{display:block;margin:10px 0 4px;color:#9fb0c4}.nmiF iframe{width:100%!important}.cust .smsterms{margin:12px 0 0;font-size:14px;line-height:1.4;color:#9fb0c4}.cust .optin{display:flex;gap:12px;align-items:flex-start;margin:14px 0 0;font-size:15px;color:#b8c7d9;line-height:1.35}.cust .optin input{width:26px;height:26px;min-height:0;flex:0 0 auto;margin-top:2px}
+.oncard .qpay{background:#3f9b63;color:#fff;border-color:#3f9b63}.nmiF{max-width:520px;margin:10px auto;text-align:left}.nmiF label{display:block;margin:10px 0 4px;color:#9fb0c4}.nmiF iframe{width:100%!important}.cust .smsterms{margin:12px 0 0;font-size:14px;line-height:1.4;color:#9fb0c4}.cust .optin{display:flex;gap:12px;align-items:flex-start;margin:14px 0 0;font-size:15px;color:#b8c7d9;line-height:1.35}.cust .optin input{width:26px;height:26px;min-height:0;flex:0 0 auto;margin-top:2px}
 .cust .tipg button{aspect-ratio:1/1;min-height:0}
 .blackpay{background:#000!important}#mTender:has(#tBox.blackpay){background:#000;align-items:stretch;justify-content:center;padding:0}
 #tBox.blackpay{box-shadow:none;height:100vh;height:100dvh;max-height:none;overflow:auto;width:min(760px,100%);display:flex;flex-direction:column;padding:24px 28px;border-radius:0}
@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.68</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.69</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -953,9 +953,20 @@ let page=0,onView=false;
 function drawOnline(onl){onl=onl.slice().sort((a,b)=>(a.opened||0)-(b.opened||0));
  $('onlist').innerHTML=onl.length?onl.map(t=>{const e=t.ext;return `<div class="oncard" data-id="${esc(t.id)}"><div class="onh"><b>${esc(e.src)} #${esc(e.no)}</b><span>${e.pickup?'Pickup':'Delivery'}${e.who?' · '+esc(e.who):''}${e.ready?' · ready by '+esc(e.ready):''}</span></div>
   <div class="oni">${t.lines.map(l=>`${l.qty} × ${esc(l.name)}${(l.mods||[]).length?' <em>('+l.mods.map(m=>esc(m.t)).join(', ')+')</em>':''}`).join('<br>')}</div>
-  <div class="onf"><span class="${t.autoPrint?'w':'ok'}">${t.autoPrint?'Waiting to print':'Printed ✓'}</span>${seeAmt(t)?'<b>'+money(t.lines.reduce((a,l)=>a+lineTotal(l),0))+'</b>':''}<button class="pill" data-pr="${esc(t.id)}">Print to kitchen</button><button class="pill" data-op="${esc(t.id)}">Open check</button></div></div>`}).join(''):'<p style="color:var(--mute);padding:20px 4px">No online orders right now. Grubhub orders show up here automatically.</p>'}
+  <div class="onf"><span class="${t.autoPrint?'w':'ok'}">${t.autoPrint?'Waiting to print':'Printed ✓'}</span>${seeAmt(t)?'<b>'+money(t.lines.reduce((a,l)=>a+lineTotal(l),0))+'</b>':''}<button class="pill" data-pr="${esc(t.id)}">Print to kitchen</button><button class="pill" data-op="${esc(t.id)}">Open check</button><button class="pill qpay" data-qp="${esc(t.id)}">Quick pay · ${esc(e.src)}</button></div></div>`}).join(''):'<p style="color:var(--mute);padding:20px 4px">No online orders right now. Grubhub orders show up here automatically.</p>'}
 $('onlist').onclick=async e=>{const pr=e.target.closest('[data-pr]');if(pr){const t=tabs[pr.dataset.pr];if(t){try{await printOnline1(t);toast('Sent to the kitchen ✓')}catch(er){fail(er)}showFloor()}return}
+ const qp=e.target.closest('[data-qp]');if(qp){quickPay(qp.dataset.qp);return}
  const op=e.target.closest('[data-op]');if(op){const t=tabs[op.dataset.op];if(t&&await mayOpen(t))openOrder(t)}};
+/* Quick pay: close an online order on its own house account (Grubhub, Uber Eats, DoorDash) in one tap, no receipt */
+async function quickPay(id){const t=tabs[id];if(!t||!t.ext)return;const src=t.ext.src;
+ if(!HOUSE.includes(src)){toast('Open the check to pay this one');return}
+ if(!await mayOpen(t))return;
+ if((t.payments||[]).length){toast('This check already has a payment. Open the check to finish it.',3500);return}
+ if(!await ask('Close '+src+' #'+t.ext.no+'?',src+' pays the full check. Sales tax is removed. No receipt is printed.'))return;
+ if(t.autoPrint&&!await ask('Not printed in the kitchen yet','This order has not printed in the kitchen. Close it anyway?'))return;
+ cur=t;cur.taxExempt=true;const tt=totals();
+ cur.payments.push({type:src,amount:tt.due,house:true,ts:Date.now(),receipt:{how:'none'},quick:true});
+ await finishCheck()}
 const tabFor=id=>Object.values(tabs).find(t=>t.type==='Dine in'&&String(t.table)===id&&t.lines.length);
 function showFloor(){
  const onl=Object.values(tabs).filter(t=>t&&t.ext&&t.lines&&t.lines.length);const waitN=onl.filter(t=>t.autoPrint).length;
