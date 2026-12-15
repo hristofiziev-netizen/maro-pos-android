@@ -18,7 +18,7 @@ import android.os.PowerManager;
  * (Grubhub, Uber Eats) still reach the kitchen printer. Shows a permanent notification.
  */
 public class WatchService extends Service {
-    private static final String CH = "maro_watch";
+    private static final String CH = "maro_watch2";
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
 
@@ -35,6 +35,8 @@ public class WatchService extends Service {
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
             NotificationChannel ch = new NotificationChannel(CH, "Watching for orders", NotificationManager.IMPORTANCE_LOW);
             ch.setDescription("Keeps Maro POS printing online orders in the background");
+            ch.setShowBadge(false); // no "1" on the app icon
+            try { nm.deleteNotificationChannel("maro_watch"); } catch (Exception ignored) { }
             nm.createNotificationChannel(ch);
         }
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
@@ -45,6 +47,7 @@ public class WatchService extends Service {
                 .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
                 .setContentIntent(pi)
                 .setOngoing(true)
+                .setNumber(0)
                 .build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
