@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.70</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.71</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -983,6 +983,11 @@ function setCourse(c){course=c;[...$('cbar').children].forEach(b=>b.classList.to
 $('cbar').onclick=e=>{const b=e.target.closest('button');if(b)setCourse(+b.dataset.c)};
 function openOrder(t){cur=t;cat=-1;setCourse(1);renderCats();renderGrid();renderTicket();view('order')}
 $('ftabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p==='on'){onView=true;showFloor();return}if(onView){onView=false;page=+b.dataset.p;showFloor();return}page=+b.dataset.p;$('plan').scrollTo({left:page*$('plan').clientWidth,behavior:'smooth'})};
+/* swipe past the last level to reach Online orders; swipe right on Online to go back */
+function swipeOn(el,fn){let x0=null,y0=0,sl=0;el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;sl=el.scrollLeft},{passive:true});
+ el.addEventListener('touchend',e=>{if(x0==null)return;const t=e.changedTouches[0];const dx=t.clientX-x0,dy=t.clientY-y0;const was=sl;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)fn(dx,was)},{passive:true})}
+swipeOn($('plan'),(dx,was)=>{const P=$('plan');const last=PLANS.length-1;if(dx<0&&was>=P.scrollWidth-P.clientWidth-4&&page>=last&&!moving){onView=true;showFloor()}});
+swipeOn($('onlist'),dx=>{if(dx>0){onView=false;page=PLANS.length-1;showFloor()}});
 $('plan').addEventListener('scroll',()=>{const p=Math.round($('plan').scrollLeft/Math.max(1,$('plan').clientWidth));if(p!==page){page=p;[...$('ftabs').children].forEach((x,i)=>x.classList.toggle('on',i===p))}});
 let gTable=null;
 $('gq').innerHTML=[1,2,3,4,5,6,7,8].map(n=>`<button data-n="${n}">${n}</button>`).join('');
