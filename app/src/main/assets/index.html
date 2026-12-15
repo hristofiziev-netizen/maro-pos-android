@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.69</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.70</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1760,6 +1760,22 @@ window.syncTick=async function(){if(syBusy||!cloudS)return;syBusy=true;const S=w
  catch(e){S.err=String(e.message||e).slice(0,80)}finally{syBusy=false;try{if($('mSet').classList.contains('on'))drawCloud()}catch(e){}}};
 setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 
+/* ---------- phone Back button: steps back one screen at a time; returns false at the floor/lock screen (app goes to background) ---------- */
+const BACK_MODALS=[['mAsk','askNo'],['mMgr','mgrNo'],['mUpd','updLater'],['mTender','tNo'],['mItem','miCancel'],['mWine','wCancel'],['mOpen','oCancel'],['mGuests','gCancel'],['mIEd','iCancel'],['mPins','pCancel'],['mEmp','emCancel'],['mShift','shCancel'],['mShare','shDone'],['mChk','kClose'],['mPay','pClose'],['mTabs','tabsClose'],['mSet','setCancel']];
+window.appBack=()=>{try{
+ for(const [m,b] of BACK_MODALS){const el=$(m);if(el&&el.classList.contains('on')){const btn=$(b);
+   if(btn&&btn.offsetParent!==null&&!btn.disabled){btn.click();return true}
+   if(m==='mTender'){const rn=$('rcNo');if(rn&&rn.offsetParent!==null)return true;/* receipt question: guest must answer */}
+   return true}}
+ const v=document.body.dataset.v;
+ if(v==='order'){if(moving){$('moveCancel').click();return true}
+  if(cat>=0){const m=MENU[cat];cat=m&&m.parent?MENU.findIndex(x=>x.c===m.parent):-1;renderCats();renderGrid();return true}
+  $('openTabs').click();return true}
+ if(v==='floor'){if(moving){$('moveCancel').click();return true}if(onView){onView=false;showFloor();return true}return false}
+ if(v==='admin'){if(typeof haOpen!=='undefined'&&haOpen&&!$('pHA').hidden){haOpen=null;drawHA();return true}
+  if(!$('aBack').hidden){$('aBackBtn').click();return true}$('adLock').click();return true}
+ if(v==='clock'){view('lock');return true}
+ return false}catch(e){return false}};
 /* ---------- Uber Eats Orders web page (read inside the tablet app) ---------- */
 function uberScrub(x){return String(x||'').replace(/\+?1?[\s.(-]*\d{3}[\s.)-]*\d{3}[\s.-]*\d{4}/g,'[phone]').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g,'[email]')}
 window.uberSnap=async (b64,k)=>{k=k||'Uber Eats';const send=window.__uberSend;window.__uberSend=false;let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(b64))))}catch(e){}

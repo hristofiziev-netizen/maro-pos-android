@@ -267,7 +267,8 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (shown != null) { WebView w = portals.get(shown); if (w != null && w.canGoBack()) w.goBack(); else portalShow(null); return; }
-        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+        // The POS steps back one screen at a time; at the floor or lock screen it answers false and the app goes to the background.
+        web.evaluateJavascript("(window.appBack?window.appBack():false)", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
     }
 
     /** Called from the web page: opens Android's share sheet with the given text. */
