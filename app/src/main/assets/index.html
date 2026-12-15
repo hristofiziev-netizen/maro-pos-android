@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.72</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.73</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1846,11 +1846,13 @@ const onlWait={};
 async function onlClaim(t){if(!cloudS)return true;t.autoPrint=false;t.printBy=DEV;try{syStampTabs()}catch(e){}
  const r=await syFetch('records?id=eq.'+encodeURIComponent('tab:'+t.id)+'&data->>autoPrint=eq.true',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({data:t})});
  return Array.isArray(r)&&r.length>0}
+/* a failed print hands the order back on the server right away, so this or another device can retry */
+async function onlRelease(t){if(!cloudS)return;try{await syFetch('records?id=eq.'+encodeURIComponent('tab:'+t.id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({data:t})})}catch(e){}}
 async function printOnlineOrders(){if(onlBusy||cfg.printOnline===false)return;const ON=load('maro.online',{});const todo=Object.values(tabs).filter(t=>t&&t.autoPrint&&t.ext&&ON[t.ext.src]&&t.lines&&t.lines.length&&!(onlWait[t.id]>Date.now()));if(!todo.length)return;onlBusy=true;
  try{for(const t of todo){let mine=false;try{mine=await onlClaim(t)}catch(e){t.autoPrint=true;delete t.printBy;continue}
    if(!mine){save('maro.tabs',tabs);continue}
    try{await printOnline1(t);window.__onlErr='';toast(t.ext.src+' order #'+t.ext.no+' sent to the kitchen',4000)}
-   catch(err){t.autoPrint=true;delete t.printBy;onlWait[t.id]=Date.now()+60000;save('maro.tabs',tabs);window.__onlErr=err.message||'printer';toast('Online order print failed: '+(err.message||'printer')+' · another device will try',5000)}
+   catch(err){t.autoPrint=true;delete t.printBy;onlWait[t.id]=Date.now()+60000;t.printErr={at:Date.now(),dev:DEV,msg:String(err.message||err||'printer').slice(0,200),bg:document.visibilityState||''};try{syStampTabs()}catch(e){}save('maro.tabs',tabs);onlRelease(t);window.__onlErr=err.message||'printer';toast('Online order print failed: '+(err.message||'printer')+' · another device will try',5000)}
    if(document.body.dataset.v==='floor')showFloor()}}
  finally{onlBusy=false}}
 async function printOnline1(t){{const e=t.ext,half=Math.floor(W()/2);
