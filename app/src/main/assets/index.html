@@ -73,7 +73,7 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .cust .smalls{display:flex;justify-content:center;gap:28px;margin-top:6px}
 .cust h2{color:#e8f1ff;text-align:left}.cust input{background:#16222f;border-color:#2f4a66;color:#fff;font-size:20px;min-height:56px}
 .okmark{width:110px;height:110px;margin:8px auto 0;border-radius:50%;background:#3f9b63;color:#fff;font-size:68px;line-height:110px;font-weight:800;animation:pop .35s ease-out}@keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
-.cust .smsterms{margin:12px 0 0;font-size:14px;line-height:1.4;color:#9fb0c4}.cust .optin{display:flex;gap:12px;align-items:flex-start;margin:14px 0 0;font-size:15px;color:#b8c7d9;line-height:1.35}.cust .optin input{width:26px;height:26px;min-height:0;flex:0 0 auto;margin-top:2px}
+.nmiF{max-width:520px;margin:10px auto;text-align:left}.nmiF label{display:block;margin:10px 0 4px;color:#9fb0c4}.nmiF iframe{width:100%!important}.cust .smsterms{margin:12px 0 0;font-size:14px;line-height:1.4;color:#9fb0c4}.cust .optin{display:flex;gap:12px;align-items:flex-start;margin:14px 0 0;font-size:15px;color:#b8c7d9;line-height:1.35}.cust .optin input{width:26px;height:26px;min-height:0;flex:0 0 auto;margin-top:2px}
 .cust .tipg button{aspect-ratio:1/1;min-height:0}
 .blackpay{background:#000!important}#mTender:has(#tBox.blackpay){background:#000;align-items:stretch;justify-content:center;padding:0}
 #tBox.blackpay{box-shadow:none;height:100vh;height:100dvh;max-height:none;overflow:auto;width:min(760px,100%);display:flex;flex-direction:column;padding:24px 28px;border-radius:0}
@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.67</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.68</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -371,7 +371,8 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
    <label for="clPw">Password (at least 8 characters)</label><input id="clPw" type="password" autocomplete="current-password">
    <div class="row" style="flex-wrap:wrap"><button id="clIn">Sign in</button><button id="clUp">Create account (first time)</button></div></div>
   <div class="row" id="clOn" hidden style="flex-wrap:wrap"><button id="clPing">Test card connection</button><button id="clOut">Sign out</button></div>
-  <label for="sProc">Card payments</label><select id="sProc"><option value="manual">Manual — run card on the Square reader, then tap Approved</option><option value="nmi-test">NMI — TEST mode (fake cards, no real money)</option><option value="anet-test">Authorize.net — TEST mode (fake cards, no real money)</option></select>
+  <label for="sProc">Card payments</label><select id="sProc"><option value="manual">Manual — run card on the Square reader, then tap Approved</option><option value="nmi-live">NMI — LIVE (real cards, real money)</option><option value="nmi-test">NMI — TEST mode (fake cards, no real money)</option><option value="anet-test">Authorize.net — TEST mode (fake cards, no real money)</option></select>
+  <label for="nmiPub">NMI public tokenization key (for LIVE)</label><input id="nmiPub" autocomplete="off" placeholder="checkout_public_…">
   <div class="row" style="flex-wrap:wrap"><button id="test">Test kitchen</button><button id="testR">Test receipt</button><button id="setCancel">Cancel</button><button class="pri" id="setSave">Save</button></div>
 </div></div>
 
@@ -906,9 +907,9 @@ $('newTab').onclick=()=>{persist();cur=blank();$('mTabs').classList.remove('on')
 $('tabsClose').onclick=()=>$('mTabs').classList.remove('on');
 
 /* ---------- settings ---------- */
-$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=cfg.printOnline!==false;$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
+$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=cfg.printOnline!==false;$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('nmiPub').value=cfg.nmiPub||'';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
 $('setCancel').onclick=()=>$('mSet').classList.remove('on');
-$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40)),proc:$('sProc').value,rlogo:$('rlogo').checked,smsOn:$('smsOn').checked,printOnline:$('pOnline').checked,repPhones:$('repPh').value.trim()};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
+$('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40)),proc:$('sProc').value,nmiPub:$('nmiPub').value.trim(),rlogo:$('rlogo').checked,smsOn:$('smsOn').checked,printOnline:$('pOnline').checked,repPhones:$('repPh').value.trim()};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
 $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
  try{await printRows([{t:'MARO POS',big:1,b:1},{t:'Test print OK'},{t:'Red line test',red:1},{t:'1234567890'.repeat(5).slice(0,W())},{t:now()}]);toast('Test print sent ✓')}catch(e){fail(e)}};
 
@@ -1083,7 +1084,30 @@ function gwTap(amt,tip){$('tBox').innerHTML=tapHead(amt,tip)+`<h2 style="text-al
    if(!r.ok){$('gwMsg').textContent=(r.declined?'Declined':'Not approved')+': '+(r.message||'unknown error');$('gwGo').disabled=false;$('tNo').disabled=false;return}
    approved(amt,tip,'gateway',r.last4,{transId:r.transId,authCode:r.authCode,cardType:r.cardType,gateway:gwName()+' TEST',captured:true})}
   catch(e){$('gwMsg').textContent=e.message;$('gwGo').disabled=false;$('tNo').disabled=false}}}
-function tapCard(amt,tip){$('tBox').classList.add('blackpay');if(/-test$/.test(cfg.proc||'')){gwTap(amt,tip);return}
+/* LIVE card entry: NMI Collect.js secure fields (card data goes straight to NMI; the POS only gets a one-time token) */
+function loadCollect(){return new Promise((res,rej)=>{if(window.CollectJS){res();return}if(!cfg.nmiPub){rej(new Error('Add the NMI public tokenization key in Settings'));return}
+ const sc=document.createElement('script');sc.src='https://secure.nmi.com/token/Collect.js';sc.setAttribute('data-tokenization-key',cfg.nmiPub);sc.setAttribute('data-variant','inline');
+ sc.onload=()=>res();sc.onerror=()=>rej(new Error('Could not load NMI card fields (check internet)'));document.head.appendChild(sc)})}
+function gwLive(amt,tip){const total=r2(amt+tip);
+ $('tBox').innerHTML=tapHead(amt,tip)+`<h2 style="text-align:center">Enter card</h2>
+ <div class="nmiF"><label>Card number</label><div id="ccnumber"></div><div style="display:flex;gap:12px"><div style="flex:1"><label>Exp (MM/YY)</label><div id="ccexp"></div></div><div style="flex:1"><label>CVV</label><div id="cvv"></div></div></div></div>
+ <p id="gwMsg" class="csub">Loading secure card fields…</p>
+ <button class="cgo" id="gwGo" disabled>Charge ${money(total)}</button></div>`;
+ $('mTender').classList.add('on');$('tNo').onclick=()=>tenderCard(amt,0);
+ let busy=false;const msg=t=>{$('gwMsg').textContent=t};
+ const fail=t=>{busy=false;msg(t);$('gwGo').disabled=false;$('tNo').disabled=false};
+ loadCollect().then(()=>{CollectJS.configure({variant:'inline',styleSniffer:false,fieldsAvailableCallback:()=>{msg('Card data goes directly to NMI, the POS never sees it.');$('gwGo').disabled=false},
+  customCss:{'font-size':'22px','color':'#fff','background-color':'#16202d','border':'1px solid #34465c','border-radius':'10px','padding':'12px','height':'56px'},
+  invalidCss:{'border-color':'#e5533d'},validCss:{'border-color':'#3f9b63'},
+  fields:{ccnumber:{selector:'#ccnumber',placeholder:'Card number'},ccexp:{selector:'#ccexp',placeholder:'MM / YY'},cvv:{selector:'#cvv',placeholder:'CVV',display:'show'}},
+  validationCallback:(f,ok,m)=>{if(!ok&&m)msg(m)},timeoutDuration:15000,timeoutCallback:()=>fail('Card fields timed out, try again'),
+  callback:async resp=>{const card=resp.card||{};const l4=String(card.number||'').replace(/\D/g,'').slice(-4);
+   msg('Processing…');try{const r=await anet('charge',{amount:total,tip:tip||undefined,paymentToken:resp.token,last4:l4,cardType:card.type||'',invoice:String(cur.table||cur.id).slice(0,20)});
+    if(!r.ok){fail((r.declined?'Declined':'Not approved')+': '+(r.message||'unknown error'));return}
+    approved(amt,tip,'keyed',l4,{transId:r.transId,authCode:r.authCode,cardType:card.type||'',gateway:'NMI',captured:true})}
+   catch(e){fail(e.message)}}})}).catch(e=>fail(e.message));
+ $('gwGo').onclick=()=>{if(busy||!window.CollectJS)return;busy=true;$('gwGo').disabled=true;$('tNo').disabled=true;msg('Checking card…');try{CollectJS.startPaymentRequest()}catch(e){fail(e.message)}}}
+function tapCard(amt,tip){$('tBox').classList.add('blackpay');if(cfg.proc==='nmi-live'){gwLive(amt,tip);return}if(/-test$/.test(cfg.proc||'')){gwTap(amt,tip);return}
  $('tBox').innerHTML=tapHead(amt,tip)+`<h2 style="text-align:center">Tap, insert or swipe</h2>
  <p class="csub">Staff: run ${money(amt+tip)} on the Square reader, then tap Approved.</p>
  <input id="tL4" inputmode="numeric" maxlength="4" placeholder="Last 4 of card (optional)" autocomplete="off" style="max-width:260px;margin:6px auto;display:block;text-align:center">
