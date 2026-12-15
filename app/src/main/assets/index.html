@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.71</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.72</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -364,6 +364,8 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="rlogo" style="width:24px;height:24px;min-height:0"> Print the Maro logo on receipts</label>
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="smsOn" style="width:24px;height:24px;min-height:0"> Send text receipts (turn on once Twilio approves the campaign)</label>
   <label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="pOnline" style="width:24px;height:24px;min-height:0"> Print online orders (Grubhub) to the kitchen from this device (on by default; each order prints only once)</label>
+  <div id="bgBox" hidden><label style="display:flex;gap:10px;align-items:center;margin:12px 0;font-size:16px"><input type="checkbox" id="bgOn" style="width:24px;height:24px;min-height:0"> Keep printing in the background (screen off or another app open). Shows a "watching for orders" notification.</label>
+  <button class="pill" id="bgBat" type="button" style="min-height:40px">Allow running in background</button> <small id="bgBatTxt"></small></div>
   <label for="repPh">Text the short report to (phone numbers, comma separated)</label><input id="repPh" inputmode="tel" placeholder="714-362-6063, 310-622-5894">
   <div class="sh" style="margin-top:16px">Cloud account &amp; card processing</div>
   <div id="clStat" style="margin:6px 0;color:var(--mute)"></div>
@@ -907,8 +909,11 @@ $('newTab').onclick=()=>{persist();cur=blank();$('mTabs').classList.remove('on')
 $('tabsClose').onclick=()=>$('mTabs').classList.remove('on');
 
 /* ---------- settings ---------- */
-$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=cfg.printOnline!==false;$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('nmiPub').value=cfg.nmiPub||'';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
+$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=cfg.printOnline!==false;bgDraw();$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('nmiPub').value=cfg.nmiPub||'';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
 $('setCancel').onclick=()=>$('mSet').classList.remove('on');
+function bgDraw(){const W=window.AndroidWatch;$('bgBox').hidden=!W;if(!W)return;$('bgOn').checked=W.on();const ok=W.batteryOk();$('bgBat').hidden=ok;$('bgBatTxt').textContent=ok?'✓ Battery saver will not pause the app':'Android may pause the app to save battery. Tap and choose Allow.'}
+$('bgOn').onchange=()=>{if(window.AndroidWatch){AndroidWatch.set($('bgOn').checked);toast($('bgOn').checked?'Background printing on':'Background printing off')}};
+$('bgBat').onclick=()=>{if(window.AndroidWatch){AndroidWatch.askBattery();setTimeout(bgDraw,4000)}};
 $('setSave').onclick=()=>{cfg={ip:$('ip').value.trim()||'192.168.0.142',rip:$('rip').value.trim()||'192.168.0.28',rcols:cfg.rcols||48,tax:+$('tax').value||0,svc:+$('svc').value||0,cols:Math.min(48,Math.max(24,+$('cols').value||40)),proc:$('sProc').value,nmiPub:$('nmiPub').value.trim(),rlogo:$('rlogo').checked,smsOn:$('smsOn').checked,printOnline:$('pOnline').checked,repPhones:$('repPh').value.trim()};save('maro.cfg',cfg);$('mSet').classList.remove('on');renderTicket();toast('Saved')};
 $('test').onclick=async()=>{cfg.ip=$('ip').value.trim()||cfg.ip;
  try{await printRows([{t:'MARO POS',big:1,b:1},{t:'Test print OK'},{t:'Red line test',red:1},{t:'1234567890'.repeat(5).slice(0,W())},{t:now()}]);toast('Test print sent ✓')}catch(e){fail(e)}};
@@ -1827,11 +1832,14 @@ let ueBusy=false,ueLastReload=Date.now();
 window.portalEval=(k,b64)=>{if(k!=='Uber Eats')return;let r=null;try{r=JSON.parse(decodeURIComponent(escape(atob(b64))))}catch(e){return}window.__ueStat=r;
  if(r&&r.out&&r.out.length){const done=load('maro.uedone',[]);r.out.forEach(o=>{if(!o.items||!o.items.length)return;const id='ue'+o.code.toLowerCase();if(tabs[id]||done.includes(o.code))return;tabs[id]=ueToTab(o);done.push(o.code);toast('Uber Eats order '+o.code+' received',4000)});
   save('maro.uedone',done.slice(-300));save('maro.tabs',tabs);if(document.body.dataset.v==='floor')showFloor();try{window.syncTick()}catch(e){}}};
-setInterval(()=>{try{if(!window.UberBridge||!UberBridge.onP||!UberBridge.evalP||!UberBridge.onP('Uber Eats'))return;const ON=load('maro.online',{});if(!ON['Uber Eats'])return;
+function ueTick(){try{if(!window.UberBridge||!UberBridge.onP||!UberBridge.evalP||!UberBridge.onP('Uber Eats'))return;const ON=load('maro.online',{});if(!ON['Uber Eats'])return;
  UberBridge.evalP('Uber Eats',UE_READ+'('+JSON.stringify(ueKnown())+')');
  /* refresh the Uber page every 2 minutes when idle, in case new orders do not appear on their own */
  if(Date.now()-ueLastReload>120000&&window.__ueStat&&!window.__ueStat.busy&&!window.__ueStat.login){ueLastReload=Date.now();UberBridge.evalP('Uber Eats','(function(){if(window.__maro&&window.__maro.busy)return "busy";if(document.querySelector("[role=dialog]"))return "open";location.href=location.origin+"/orders/overview";return "reload"})()')}
-}catch(e){}},8000);
+}catch(e){}}
+setInterval(ueTick,8000);
+/* the app (background mode) calls this every 10 s, so printing keeps going even if Android slows the page's own timers */
+let bgLast=0;window.bgTick=()=>{if(Date.now()-bgLast<4000)return;bgLast=Date.now();try{printOnlineOrders()}catch(e){}try{window.syncTick&&window.syncTick()}catch(e){}try{ueTick()}catch(e){}};
 /* ---------- online orders (Grubhub email): print to kitchen on the chosen device ---------- */
 let onlBusy=false;
 const onlWait={};
