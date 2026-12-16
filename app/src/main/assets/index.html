@@ -1775,8 +1775,8 @@ setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 let purTab='review',purInv=[],purVen=[],purEd=null,purItem=null,purF={ven:'',days:365};
 const purD=s=>{if(!s)return'';const [y,m,d]=String(s).split('-');return `${+m}/${+d}/${String(y).slice(2)}`};
 /* pack size written in the item name ("Lamb rack 29.7 lb", "Artichoke 18CT"): used to track the price per lb / per piece */
-const PUR_SZ=/(\d+(?:\.\d+)?)\s*(lbs?|#|oz|kg|ct|ea|pcs?|pk|gal|gl|dz)(?![a-z])/i;
-function purSize(l){const m=String(l.name||'').match(PUR_SZ);if(!m||/\d\s*\/\s*\d/.test(String(l.name).slice(Math.max(0,m.index-3),m.index+1)))return null;const n=+m[1];if(!(n>0))return null;let u=m[2].toLowerCase();if(u==='lbs'||u==='#')u='lb';if(u==='pcs')u='pc';if(u==='gl')u='gal';return{n,u,wt:/^(lb|oz|kg)$/.test(u)}}
+const PUR_SZ=/(?:(\d+(?:\.\d+)?)\s*x\s*)?(\d+(?:\.\d+)?)\s*(lbs?|#|oz|kg|ct|ea|pcs?|pk|gal|gl|dz)(?![a-z])/i;
+function purSize(l){const nm=String(l.name||'');const m=nm.match(PUR_SZ);if(!m||/\d\s*[\/-]\s*$/.test(nm.slice(0,m.index)))return null;const n=r2((m[1]?+m[1]:1)*+m[2]);if(!(n>0))return null;let u=m[3].toLowerCase();if(u==='lbs'||u==='#')u='lb';if(u==='pcs')u='pc';if(u==='gl')u='gal';return{n,u,wt:/^(lb|oz|kg)$/.test(u)}}
 const purBase=l=>{const z=purSize(l);return(z&&z.wt?String(l.name).replace(PUR_SZ,' '):String(l.name)).replace(/\s+/g,' ').trim()};
 const purKey=(inv,l)=>(inv.vendor_name||'?')+'|'+(l.code||purBase(l).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim());
 async function purLoad(){try{[purInv,purVen]=await Promise.all([syFetch('invoices?select=*&order=inv_date.desc,created_at.desc&limit=2000'),syFetch('vendors?select=*&order=name.asc')]);purInv=purInv||[];purVen=purVen||[]}catch(e){toast(e.message||'Could not load invoices',4000)}}
