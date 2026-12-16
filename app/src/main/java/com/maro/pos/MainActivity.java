@@ -53,51 +53,12 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(onDownloaded, f, Context.RECEIVER_EXPORTED);
         else registerReceiver(onDownloaded, f);
         web.addJavascriptInterface(new UberBridge(), "UberBridge");
-        web.addJavascriptInterface(new Watcher(), "AndroidWatch");
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         FrameLayout root = new FrameLayout(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setupUber(root);
         setContentView(root);
         web.loadUrl(POS_URL);
-        if (getSharedPreferences("maro", 0).getBoolean("watch", true)) startWatch();
-        tick.postDelayed(ticker, 10000);
-    }
-
-    // Background mode: poke the page every 10 s so online orders keep printing even if Android slows its timers.
-    private final android.os.Handler tick = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable ticker = new Runnable() {
-        @Override public void run() {
-            try { if (getSharedPreferences("maro", 0).getBoolean("watch", true)) web.evaluateJavascript("window.bgTick&&window.bgTick()", null); } catch (Exception ignored) { }
-            tick.postDelayed(this, 10000);
-        }
-    };
-
-    private void startWatch() {
-        try {
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
-            WatchService.start(this);
-        } catch (Exception ignored) { }
-    }
-
-    /** Background mode: keeps the POS running with the screen off so online orders still print. */
-    public class Watcher {
-        @JavascriptInterface public boolean on() { return getSharedPreferences("maro", 0).getBoolean("watch", true); }
-        @JavascriptInterface public void set(boolean on) {
-            getSharedPreferences("maro", 0).edit().putBoolean("watch", on).apply();
-            runOnUiThread(() -> { if (on) startWatch(); else WatchService.stop(MainActivity.this); });
-        }
-        @JavascriptInterface public boolean batteryOk() {
-            if (Build.VERSION.SDK_INT < 23) return true;
-            return ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName());
-        }
-        @JavascriptInterface public void askBattery() {
-            runOnUiThread(() -> {
-                try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
-                catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { } }
-            });
-        }
     }
 
     @Override
@@ -109,8 +70,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         try { unregisterReceiver(onDownloaded); } catch (Exception ignored) {}
-        tick.removeCallbacks(ticker);
-        if (isFinishing()) WatchService.stop(this);
         super.onDestroy();
     }
 
