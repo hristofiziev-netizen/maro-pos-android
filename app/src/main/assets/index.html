@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.79</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.80</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1266,7 +1266,7 @@ function drawHA(){const ON=load('maro.online',{}),HM=load('maro.hamenu',{});
  if(haOpen){const list=(HM[haOpen]||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
   $('haList').innerHTML=`<button class="pill" data-back="1" style="margin-bottom:10px">&larr; All house accounts</button><h3 style="margin:4px 0 4px">${esc(haOpen)} menu</h3><p style="color:var(--mute);margin:0 0 10px;font-size:14px">Items are added here automatically the first time they show up in a ${esc(haOpen)} order, with the price from the email. Tap an item to change its name or price, or remove it.</p>`+
    (list.length?list.map(it=>`<div class="harow hm" data-name="${esc(it.name)}"><div><b style="font-size:17px">${esc(it.name)}</b><small>${it.added?'Added '+fD(it.added):''}${it.seen?' · last ordered '+fD(it.seen):''}</small></div><b>${money(it.price||0)}</b></div>`).join(''):'<p style="color:var(--mute)">No items yet. They appear after the first order comes in.</p>');return}
- $('haList').innerHTML=`<div class="harow" style="border:1px solid #3a3633"><div><b style="font-size:16px">This device</b><small>${cfg.printOnline!==false?'✓ Prints online orders to the kitchen printer ('+esc(cfg.ip||'')+'), only once across all devices':'✗ Turned off on this device in Settings'}${window.__onlErr?' · last print error: '+esc(window.__onlErr):''}</small></div></div>`+HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n==='DoorDash'?(window.__ddStat?' · page: '+(window.__ddStat.login?'logged out, tap Open and log in':window.__ddStat.on?'reading orders ✓':'opening Orders…'):''):n==='Uber Eats'?(window.__ueStat?' · page: '+(window.__ueStat.login?'logged out, tap Open and log in':'reading orders ✓'):''):''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button>${n!=='Grubhub'?(window.UberBridge&&UberBridge.onP?`<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="pill" data-uber="open" data-k="${n}" style="min-height:38px">${UberBridge.onP(n)?'Open '+n+' page':'Connect'}</button>${UberBridge.onP(n)?`<button class="pill" data-uber="send" data-k="${n}" style="min-height:38px">Send page to Claude</button><button class="pill" data-uber="off" data-k="${n}" style="min-height:38px">Disconnect</button>`:''}</span>`:'<small>Connect works on the tablet app only (version 3.65+)</small>'):''}</div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
+ $('haList').innerHTML=`<div class="harow" style="border:1px solid #3a3633"><div><b style="font-size:16px">This device</b><small>${cfg.printOnline!==false?'✓ Prints online orders to the kitchen printer ('+esc(cfg.ip||'')+'), only once across all devices':'✗ Turned off on this device in Settings'}${window.__onlErr?' · last print error: '+esc(window.__onlErr):''}</small></div></div>`+HA_LIST.map(n=>`<div class="harow"><div><b>${n}</b><small>${ON[n]?'ON · orders open checks and print in the kitchen':'OFF · nothing comes in automatically'}${n==='DoorDash'?(window.__ddStat?' · page: '+(window.__ddStat.login?'logged out, tap Open and log in':window.__ddStat.on?'reading orders ✓':'not on the Orders page yet, opening it…'):''):n==='Uber Eats'?(window.__ueStat?' · page: '+(window.__ueStat.login?'logged out, tap Open and log in':'reading orders ✓'):''):''}</small><button class="pill" data-menu="${n}" style="margin-top:8px;min-height:38px">Menu · ${(HM[n]||[]).length} items</button>${n!=='Grubhub'?(window.UberBridge&&UberBridge.onP?`<span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="pill" data-uber="open" data-k="${n}" style="min-height:38px">${UberBridge.onP(n)?'Open '+n+' page':'Connect'}</button>${UberBridge.onP(n)?`<button class="pill" data-uber="send" data-k="${n}" style="min-height:38px">Send page to Claude</button><button class="pill" data-uber="off" data-k="${n}" style="min-height:38px">Disconnect</button>`:''}</span>`:'<small>Connect works on the tablet app only (version 3.65+)</small>'):''}</div><button class="tgl ${ON[n]?'on':''}" data-n="${n}"><i></i></button></div>`).join('')}
 $('haList').onclick=async e=>{
  if(e.target.closest('[data-back]')){haOpen=null;drawHA();return}
  const ub=e.target.closest('[data-uber]');if(ub&&window.UberBridge){const a=ub.dataset.uber,k=ub.dataset.k;
@@ -1918,9 +1918,10 @@ var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
 var txt=function(el){return (el&&el.innerText||'').trim()};
 var onOrders=/\\/merchant\\/orders/.test(location.pathname);
 var login=/identity\\.doordash|\\/login/.test(location.href)||!!document.querySelector('input[type=password]');
-var dlg=function(){return document.querySelector('[role=dialog]')};
+var dlg=function(){var ds=[].slice.call(document.querySelectorAll('[role=dialog]'));for(var i=0;i<ds.length;i++){if(/Order:\\s*[A-Z0-9]{6,}/.test(txt(ds[i])))return ds[i]}return null};
 var closeDlg=function(){var d=dlg();var b=d&&d.querySelector('button[aria-label=Back]');if(b)b.click()};
 var day=function(o){var d=new Date(Date.now()-o*864e5);return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()};
+var skip=null;try{var els=[].slice.call(document.querySelectorAll('button,a,[role=button]'));for(var e=0;e<els.length;e++){var tx=txt(els[e]);if(tx.length<40&&/continue (in|on|to|with)( the| your)? ?(mobile )?(browser|web|website|site)|stay (in|on)( the)? ?(browser|web)|use( the)? (browser|website|web version)|not now|maybe later|no,? thanks/i.test(tx)){skip=tx;els[e].click();break}}}catch(e){}
 if(!M.busy&&onOrders&&!login){M.busy=true;(async function(){try{
  var rows=[].slice.call(document.querySelectorAll('table[role=table] tbody tr[role=row]'));
  for(var i=0;i<rows.length;i++){var c=[].slice.call(rows[i].querySelectorAll('td')).map(txt);if(c.length<7)continue;
@@ -1941,7 +1942,7 @@ if(!M.busy&&onOrders&&!login){M.busy=true;(async function(){try{
   if(items.length)M.out.push({code:code,who:c[0],status:c[2],ftype:c[6],sub:c[8]||'',items:items,all:L.slice(0,80).join('\\n').slice(0,4000)});
   closeDlg();await sleep(700)}
 }catch(e){M.err=String(e)}M.busy=false})()}
-return JSON.stringify({out:out,err:M.err||'',busy:M.busy,url:location.href,on:onOrders,login:login,n:document.querySelectorAll('table[role=table] tbody tr[role=row]').length})})`;
+return JSON.stringify({out:out,err:M.err||'',busy:M.busy,url:location.href,on:onOrders,login:login,skip:skip,n:document.querySelectorAll('table[role=table] tbody tr[role=row]').length})})`;
 function ddKnown(){const S=new Set(load('maro.dddone',[]));Object.values(tabs).forEach(t=>{if(t&&t.ext&&t.ext.src==='DoorDash')S.add(t.ext.code)});load('maro.sales',[]).forEach(x=>{if(x&&x.id&&/^dd/.test(x.id))S.add(x.id.replace(/^dd/,'').toUpperCase())});return[...S]}
 function ddToTab(o){const HM=load('maro.hamenu',{});const L=HM['DoorDash']=HM['DoorDash']||[];const now=Date.now();const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
  const lines=o.items.map((ls,i)=>{const it=ueParseItem(ls);it.name=it.name.replace(/\s*\([^()]*\)\s*$/,'').replace(/\s+/g,' ').trim();const unit=it.q?Math.round(it.price/it.q*100)/100:it.price;
@@ -1956,8 +1957,10 @@ function ddIn(r){window.__ddStat=r;if(r&&r.out&&r.out.length){const done=load('m
   save('maro.dddone',done.slice(-300));save('maro.tabs',tabs);if(document.body.dataset.v==='floor')showFloor();try{window.syncTick()}catch(e){}}}
 function ddTick(){try{if(!window.UberBridge||!UberBridge.onP||!UberBridge.evalP||!UberBridge.onP('DoorDash'))return;const ON=load('maro.online',{});if(!ON['DoorDash'])return;
  UberBridge.evalP('DoorDash',DD_READ+'('+JSON.stringify(ddKnown())+')');const S=window.__ddStat;
- /* keep the portal on Orders > Active and refresh it every 2 minutes when idle */
- if(S&&!S.busy&&!S.login&&Date.now()-ddLastReload>(S.on?120000:45000)){ddLastReload=Date.now();UberBridge.evalP('DoorDash','(function(){if(window.__maro&&window.__maro.busy)return "busy";if(document.querySelector("[role=dialog]"))return "open";var m=location.href.match(/store_id=(\\\\d+)/);location.href=location.origin+"/merchant/orders"+(m?"?store_id="+m[1]:"");return "reload"})()')}
+ if(S&&S.url){const m=S.url.match(/store_id=(\d+)/);if(m&&load('maro.ddstore','')!==m[1])save('maro.ddstore',m[1])}
+ /* keep the portal on Orders > Active: go there 15 s after it lands anywhere else (the portal opens on Home), and refresh it every 2 minutes when idle */
+ if(S&&!S.busy&&!S.login&&Date.now()-ddLastReload>(S.on?120000:15000)){ddLastReload=Date.now();const sid=load('maro.ddstore','');
+  UberBridge.evalP('DoorDash','(function(){if(window.__maro&&window.__maro.busy)return "busy";var ds=document.querySelectorAll("[role=dialog]");for(var i=0;i<ds.length;i++){if(/Order:\\s*[A-Z0-9]{6,}/.test(ds[i].innerText||""))return "open"}var m=location.href.match(/store_id=(\\d+)/);var sid=m?m[1]:'+JSON.stringify(sid)+';location.href=location.origin+"/merchant/orders"+(sid?"?store_id="+sid:"");return "reload"})()')}
 }catch(e){}}
 setInterval(ddTick,9000);
 function ueTick(){try{if(!window.UberBridge||!UberBridge.onP||!UberBridge.evalP||!UberBridge.onP('Uber Eats'))return;const ON=load('maro.online',{});if(!ON['Uber Eats'])return;

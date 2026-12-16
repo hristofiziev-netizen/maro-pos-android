@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
     private FrameLayout portalHolder;
 
     private static String portalUrl(String key) {
-        if ("DoorDash".equals(key)) return "https://merchant-portal.doordash.com/";
+        if ("DoorDash".equals(key)) return "https://merchant-portal.doordash.com/merchant/orders";
         return UBER_URL;
     }
 
