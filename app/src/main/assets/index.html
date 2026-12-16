@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.76</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.77</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1772,20 +1772,26 @@ window.syncTick=async function(){if(syBusy||!cloudS)return;syBusy=true;const S=w
 setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 
 /* ---------- Purchasing: vendor invoices read from emailed PDFs, price history and spend ---------- */
-let purTab='review',purInv=[],purVen=[],purEd=null,purItem=null,purF={ven:'',days:365};
+let purTab='review',purInv=[],purVen=[],purEd=null,purItem=null,purMrg=null,purF={ven:'',days:365};
 const purD=s=>{if(!s)return'';const [y,m,d]=String(s).split('-');return `${+m}/${+d}/${String(y).slice(2)}`};
 /* pack size written in the item name ("Lamb rack 29.7 lb", "Artichoke 18CT"): used to track the price per lb / per piece */
 const PUR_SZ=/(?:(\d+(?:\.\d+)?)\s*x\s*)?(\d+(?:\.\d+)?)\s*(lbs?|#|oz|kg|ct|ea|pcs?|pk|gal|gl|dz)(?![a-z])/i;
 function purSize(l){const nm=String(l.name||'');const m=nm.match(PUR_SZ);if(!m||/\d\s*[\/-]\s*$/.test(nm.slice(0,m.index)))return null;const n=r2((m[1]?+m[1]:1)*+m[2]);if(!(n>0))return null;let u=m[3].toLowerCase();if(u==='lbs'||u==='#')u='lb';if(u==='pcs')u='pc';if(u==='gl')u='gal';return{n,u,wt:/^(lb|oz|kg)$/.test(u)}}
 const purBase=l=>{const z=purSize(l);return(z&&z.wt?String(l.name).replace(PUR_SZ,' '):String(l.name)).replace(/\s+/g,' ').trim()};
-const purKey=(inv,l)=>(inv.vendor_name||'?')+'|'+(l.code||purBase(l).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim());
-async function purLoad(){try{[purInv,purVen]=await Promise.all([syFetch('invoices?select=*&order=inv_date.desc,created_at.desc&limit=2000'),syFetch('vendors?select=*&order=name.asc')]);purInv=purInv||[];purVen=purVen||[]}catch(e){toast(e.message||'Could not load invoices',4000)}}
+/* similar names blend into one item: sizes, plurals, word order and filler words are ignored ("Shishito peppers 5 lb" = "PEPPERS-SHISHITO" = "Shishito") */
+const PUR_STOP=new Set('fresh bulk choice case cs jumbo medium large small whole washed trimmed usda grade premium select fancy natural each ea pack pk bag bg lu the and of'.split(' '));
+const PUR_CAT=new Set(['pepper','herb']);
+let purAlias={};
+function purNorm(name){let t=String(name||'').replace(new RegExp(PUR_SZ.source,'gi'),' ').toLowerCase().replace(/[^a-z]+/g,' ').trim().split(' ').filter(w=>w.length>1&&!PUR_STOP.has(w)).map(w=>w.length>3&&/ies$/.test(w)?w.slice(0,-3)+'y':w.length>3&&/oes$/.test(w)?w.slice(0,-2):w.length>3&&/s$/.test(w)&&!/ss$/.test(w)?w.slice(0,-1):w);
+ const c=t.filter(w=>!PUR_CAT.has(w));if(c.length)t=c;return[...new Set(t)].sort().join(' ')}
+const purKey=(inv,l)=>{let k=purNorm(l.name)||String(l.name).toLowerCase();for(let i=0;i<5&&purAlias[k];i++)k=purAlias[k];return k};
+async function purLoad(){try{let al;[purInv,purVen,al]=await Promise.all([syFetch('invoices?select=*&order=inv_date.desc,created_at.desc&limit=2000'),syFetch('vendors?select=*&order=name.asc'),syFetch('purchase_alias?select=k,target').catch(()=>[])]);purAlias={};(al||[]).forEach(x=>purAlias[x.k]=x.target);purInv=purInv||[];purVen=purVen||[]}catch(e){toast(e.message||'Could not load invoices',4000)}}
 async function purOpen(){purEd=null;purItem=null;$('purBody').innerHTML='<p style="color:var(--mute)">Loading…</p>';await purLoad();if(purTab==='review'&&!purInv.some(i=>i.status==='review'))purTab='inv';purDraw()}
 async function purFn(body){const tk=await cloudToken();const r=await fetch(CLOUD.url+'/functions/v1/invoices',{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},body:JSON.stringify(body||{})});return r.json()}
 function purItems(){const since=purF.days?Date.now()-purF.days*864e5:0;const M={};
  purInv.filter(i=>i.status==='saved'&&(!purF.ven||i.vendor_name===purF.ven)).slice().sort((a,b)=>String(a.inv_date).localeCompare(String(b.inv_date))).forEach(inv=>{const t=new Date(inv.inv_date+'T12:00:00').getTime();
-  (inv.lines||[]).forEach(l=>{if(l.fee)return;const k=purKey(inv,l);const m=M[k]=M[k]||{k,vendor:inv.vendor_name,code:l.code||'',name:l.name,unit:l.unit||'',hist:[],spent:0,n:0};const z=purSize(l);m.name=z&&z.wt?purBase(l):l.name;m.unit=l.unit||m.unit;if(z){m.per=z.u}const pr=+l.price||0;m.hist.push({d:inv.inv_date,t,price:pr,qty:+l.qty||0,ext:+l.ext||0,no:inv.number,z,per:z?r2(pr/z.n):null});if(t>=since){m.spent+=+l.ext||0;m.n++}})});
- Object.values(M).forEach(m=>{const all=m.hist.every(h=>h.z&&h.z.u===m.per);m.usePer=all&&!!m.per;m.hist.forEach(h=>{h.v=m.usePer?h.per:h.price});m.vu=m.usePer?m.per:m.unit});
+  (inv.lines||[]).forEach(l=>{if(l.fee)return;const k=purKey(inv,l);const m=M[k]=M[k]||{k,vens:new Set(),names:new Set(),code:'',name:l.name,unit:l.unit||'',hist:[],spent:0,n:0};m.vens.add(inv.vendor_name||'?');m.names.add(l.name);const z=purSize(l);{const nn=(z?String(l.name).replace(PUR_SZ,' '):String(l.name)).replace(/\s+/g,' ').trim();const sc=x=>(/[a-z]/.test(x)?1000:0)+x.length;if(!m._nm||sc(nn)>sc(m._nm)){m._nm=nn}m.name=m._nm}m.unit=l.unit||m.unit;if(z){m.per=z.u}const pr=+l.price||0;m.hist.push({un:l.unit||'',ven:inv.vendor_name||'',d:inv.inv_date,t,price:pr,qty:+l.qty||0,ext:+l.ext||0,no:inv.number,z,per:z?r2(pr/z.n):null});if(t>=since){m.spent+=+l.ext||0;m.n++}})});
+ Object.values(M).forEach(m=>{m.vendor=[...m.vens].join(', ');const all=m.hist.every(h=>h.z&&h.z.u===m.per);m.usePer=all&&!!m.per;m.hist.forEach(h=>{h.v=m.usePer?h.per:h.price});m.vu=m.usePer?m.per:m.unit});
  return Object.values(M).filter(m=>m.n>0)}
 function purChart(h){if(h.length<2)return'';const W=640,H=200,p=34,xs=h.map(x=>x.t),ys=h.map(x=>x.v);let lo=Math.min(...ys),hi=Math.max(...ys);if(hi-lo<0.01){lo-=1;hi+=1}const pad=(hi-lo)*0.15;lo-=pad;hi+=pad;const x0=Math.min(...xs),x1=Math.max(...xs)||1;
  const X=t=>p+(x1===x0?0.5:(t-x0)/(x1-x0))*(W-2*p),Y=v=>H-p-(v-lo)/(hi-lo)*(H-2*p);
@@ -1802,10 +1808,11 @@ function purDraw(){const rev=purInv.filter(i=>i.status==='review');const B=$('pu
  /* item prices */
  if(purItem){const m=purItems().find(x=>x.k===purItem);if(!m){purItem=null;purDraw();return}const h=m.hist,last=h[h.length-1],prev=h[h.length-2];
   const szT=x=>x.z?x.z.n+' '+x.z.u:(x.qty+' '+esc(m.unit||''));
-  B.innerHTML=`<button class="pill" data-ib="1">&larr; All items</button><h2 style="margin:12px 0 2px">${esc(m.name)}</h2><p style="color:var(--mute);margin:0">${esc(m.vendor)}${m.code?' · #'+esc(m.code):''}</p>
+  B.innerHTML=`<button class="pill" data-ib="1">&larr; All items</button><h2 style="margin:12px 0 2px">${esc(m.name)}</h2><p style="color:var(--mute);margin:0">${esc(m.vendor)}</p>
   <p style="font-size:20px;margin:10px 0 0">Last price <b>${money(last.v)}</b>${m.vu?' / '+esc(m.vu):''} ${prev?purChg(last.v,prev.v):''}</p>${m.usePer?`<p style="color:var(--mute);margin:4px 0 0">${szT(last)} for ${money(last.price)}</p>`:''}${purChart(h.slice(-12))}
   <p style="color:var(--mute);margin:0 0 8px">Spent ${money(m.spent)} on ${m.n} invoice${m.n===1?'':'s'} in ${purF.days?'the last '+(purF.days>=365?'year':purF.days+' days'):'all time'}</p>
-  <table class="ptbl"><tr><th>Date</th><th>Size</th><th>Qty</th><th>${m.usePer?'Per '+esc(m.per):'Price'}</th><th>Total</th></tr>${h.slice().reverse().map(x=>`<tr><td>${purD(x.d)}${x.no?'<br><small style="color:var(--mute)">#'+esc(x.no)+'</small>':''}</td><td>${x.z?x.z.n+' '+x.z.u:'—'}</td><td>${x.qty}${m.unit?' '+esc(m.unit):''}</td><td>${money(x.v)}${m.usePer&&x.z&&x.qty!==1||m.usePer?'<br><small style="color:var(--mute)">'+money(x.price)+(m.unit?'/'+esc(m.unit):' each')+'</small>':''}</td><td>${money(x.ext)}</td></tr>`).join('')}</table>`;return}
+  <table class="ptbl"><tr><th>Date</th><th>Size</th><th>Qty</th><th>${m.usePer?'Per '+esc(m.per):'Price'}</th><th>Total</th></tr>${h.slice().reverse().map(x=>`<tr><td>${purD(x.d)}<br><small style="color:var(--mute)">${esc(x.ven)}${x.no?' #'+esc(x.no):''}</small></td><td>${x.z?x.z.n+' '+x.z.u:'—'}</td><td>${x.qty}${x.un?' '+esc(x.un):''}</td><td>${money(x.v)}${m.usePer&&x.z&&x.qty!==1||m.usePer?'<br><small style="color:var(--mute)">'+money(x.price)+(x.un?'/'+esc(x.un):' each')+'</small>':''}</td><td>${money(x.ext)}</td></tr>`).join('')}</table>${m.names.size>1?`<p style="color:var(--mute);font-size:14px">Includes: ${[...m.names].map(esc).join(' · ')}</p>`:''}<button class="pill" data-mrg="1">Blend with another item…</button>`;return}
+ if(purMrg){const cur=purItems().find(x=>x.k===purMrg);const ot=purItems().filter(x=>x.k!==purMrg).sort((a,b)=>a.name.localeCompare(b.name));B.innerHTML=`<button class="pill" data-mb="1">&larr; Cancel</button><p style="margin:12px 0">Which item is the same as <b>${esc(cur?cur.name:'')}</b>? Their prices will be tracked together.</p>`+ot.map(x=>`<div class="harow hm" data-mt="${esc(x.k)}"><div><b style="font-size:17px">${esc(x.name)}</b><small>${esc(x.vendor)}</small></div></div>`).join('');return}
  const its=purItems().sort((a,b)=>b.spent-a.spent);
  B.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:10px"><select id="purVen">${venOpt}</select><select id="purDays">${[[30,'Last 30 days'],[90,'Last 90 days'],[180,'Last 6 months'],[365,'Last year'],[0,'All time']].map(([d,n])=>`<option value="${d}"${purF.days===d?' selected':''}>${n}</option>`).join('')}</select></div>`+
   (its.length?`<p style="color:var(--mute);margin:0 0 10px">${its.length} items · ${money(its.reduce((a,m)=>a+m.spent,0))} spent</p>`+its.map(m=>{const h=m.hist,last=h[h.length-1],prev=h[h.length-2];return `<div class="harow hm" data-item="${esc(m.k)}"><div><b style="font-size:17px">${esc(m.name)}</b><small>${esc(m.vendor)} · ${money(last.v)}${m.vu?'/'+esc(m.vu):''}${m.usePer&&last.z?' ('+last.z.n+' '+last.z.u+')':''} ${prev?purChg(last.v,prev.v):''} · bought ${m.n}×</small></div><b>${money(m.spent)}</b></div>`}).join(''):'<p style="color:var(--mute)">No saved invoices in this period yet.</p>')}
@@ -1822,7 +1829,7 @@ function purRead(){const i=purEd;if(!i)return;const v=$('peVen');if(v&&v.value!=
  document.querySelectorAll('#purBody .pln[data-k]').forEach(tr=>{const l=i.lines[+tr.dataset.k];if(!l)return;tr.querySelectorAll('input').forEach(inp=>{const f=inp.dataset.f;l[f]=(f==='name'||f==='unit')?inp.value.trim():(+inp.value||0)})})}
 $('purTabs').onclick=async e=>{const b=e.target.closest('[data-pt2]');if(!b)return;const k=b.dataset.pt2;
  if(k==='check'){toast('Checking the restaurant email…',6000);try{const r=await purFn({days:30});if(!r.ok)throw new Error(r.message);const n=(r.results||[]).reduce((a,x)=>a+(x.invoices||0),0);toast(n?n+' new invoice'+(n>1?'s':'')+' to review':'No new invoices',3500);await purLoad();if(n){purTab='review';purEd=null}purDraw()}catch(er){toast('Email check failed: '+(er.message||er),5000)}return}
- purTab=k;purEd=null;purItem=null;purDraw()};
+ purTab=k;purEd=null;purItem=null;purMrg=null;purDraw()};
 $('purBody').onchange=async e=>{if(e.target.id==='purVen'){purF.ven=e.target.value;purDraw();return}if(e.target.id==='purDays'){purF.days=+e.target.value;purDraw();return}
  if(e.target.id==='peVen'&&e.target.value==='__new'){purRead();const n=await askText('New vendor','Vendor name',purEd.vendor_name||'');if(n&&n.trim()){const nm=n.trim();if(!purVen.some(v=>v.name===nm)){try{const r=await syFetch('vendors',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify([{name:nm}])});if(r&&r[0])purVen.push(r[0])}catch(er){toast(er.message)}}purEd.vendor_name=nm}purDraw();return}
  const tr=e.target.closest('.pln[data-k]');if(tr&&purEd){purRead();const l=purEd.lines[+tr.dataset.k],f=e.target.dataset.f;if(f==='qty'||f==='price')l.ext=r2(l.qty*l.price);l.chk=true;purDraw()}};
@@ -1838,6 +1845,9 @@ $('purBody').onclick=async e=>{const q=s=>e.target.closest(s);let b;
  if(q('[data-del]')){if(!await ask('Delete this invoice?','It is removed from Purchasing. The email itself is not touched.'))return;try{if(!purEd._new)await syFetch('invoices?id=eq.'+encodeURIComponent(purEd.id),{method:'DELETE'});purEd=null;await purLoad();purDraw()}catch(er){toast(er.message)}return}
  if(b=q('[data-item]')){purItem=b.dataset.item;purDraw();window.scrollTo(0,0);return}
  if(q('[data-ib]')){purItem=null;purDraw();return}
+ if(q('[data-mrg]')){purMrg=purItem;purItem=null;purF.days=0;purDraw();window.scrollTo(0,0);return}
+ if(q('[data-mb]')){purItem=purMrg;purMrg=null;purDraw();return}
+ if(b=q('[data-mt]')){const from=purMrg,to=b.dataset.mt;try{await syFetch('purchase_alias?on_conflict=k',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify([{k:from,target:to}])});purAlias[from]=to;purMrg=null;purItem=to;toast('Blended ✓');purDraw()}catch(er){toast(er.message)}return}
  if(q('[data-addven]')){const n=await askText('New vendor','Vendor name','');if(!n||!n.trim())return;const em=await askText('Invoice email','Email address they send invoices from (optional)','');try{await syFetch('vendors',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify([{name:n.trim(),emails:em&&em.trim()?em.split(/[,\s]+/).filter(Boolean).map(x=>x.toLowerCase()):[]}])});await purLoad();purDraw()}catch(er){toast(er.message)}return}
  if(b=q('[data-ven]')){const v=purVen.find(x=>x.id===b.dataset.ven);if(!v)return;const em=await askText(v.name,'Email addresses they send invoices from (comma separated)',(v.emails||[]).join(', '));if(em==null)return;try{await syFetch('vendors?id=eq.'+v.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({emails:em.split(/[,\s]+/).filter(Boolean).map(x=>x.toLowerCase())})});await purLoad();purDraw()}catch(er){toast(er.message)}return}};
 /* ---------- phone Back button: steps back one screen at a time; returns false at the floor/lock screen (app goes to background) ---------- */
@@ -1852,7 +1862,7 @@ window.appBack=()=>{try{
   if(cat>=0){const m=MENU[cat];cat=m&&m.parent?MENU.findIndex(x=>x.c===m.parent):-1;renderCats();renderGrid();return true}
   $('openTabs').click();return true}
  if(v==='floor'){if(moving){$('moveCancel').click();return true}if(onView){onView=false;showFloor();return true}return false}
- if(v==='admin'){if(!$('pPur').hidden&&(purEd||purItem)){purEd=null;purItem=null;purDraw();return true}if(typeof haOpen!=='undefined'&&haOpen&&!$('pHA').hidden){haOpen=null;drawHA();return true}
+ if(v==='admin'){if(!$('pPur').hidden&&(purEd||purItem||purMrg)){purEd=null;purItem=null;purMrg=null;purDraw();return true}if(typeof haOpen!=='undefined'&&haOpen&&!$('pHA').hidden){haOpen=null;drawHA();return true}
   if(!$('aBack').hidden){$('aBackBtn').click();return true}$('adLock').click();return true}
  if(v==='clock'){view('lock');return true}
  return false}catch(e){return false}};
