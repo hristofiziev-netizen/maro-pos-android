@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private static final String UBER_URL = "https://merchants.ubereats.com/orders";
     private long updateId = -1;
     private Uri pendingApk = null;
+    private ReaderBridge reader;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,6 +54,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(onDownloaded, f, Context.RECEIVER_EXPORTED);
         else registerReceiver(onDownloaded, f);
         web.addJavascriptInterface(new UberBridge(), "UberBridge");
+        reader = new ReaderBridge(this, web);
+        web.addJavascriptInterface(reader, "CardReader");
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         FrameLayout root = new FrameLayout(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -107,6 +110,12 @@ public class MainActivity extends Activity {
     };
 
     /** Called from the web page: app version and in-app update. */
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == ReaderBridge.PERM_REQUEST && reader != null) reader.permsResult();
+    }
+
     public class Updater {
         @JavascriptInterface
         public int version() {

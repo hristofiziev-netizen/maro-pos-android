@@ -32,6 +32,16 @@ jobs:
           echo "::notice::Signing key $FP"
           echo "MARO_KEYSTORE=$RUNNER_TEMP/maro.jks" >> $GITHUB_ENV
           echo "MARO_KEY_PASSWORD=$PW" >> $GITHUB_ENV
+      - name: Fetch card reader libraries (private repo)
+        uses: actions/checkout@v4
+        with:
+          repository: hristofiziev-netizen/maro-pos-nmi-sdk
+          token: ${{ secrets.NMI_SDK_TOKEN }}
+          path: nmi-sdk
+      - name: Place card reader libraries
+        run: |
+          mkdir -p app/libs && cp nmi-sdk/libs/*.jar app/libs/ && rm -rf nmi-sdk
+          echo "::notice::$(ls app/libs | wc -l) reader libraries in place"
       - run: gradle assembleDebug --no-daemon || (sleep 20 && gradle assembleDebug --no-daemon)
       - run: cp app/build/outputs/apk/debug/app-debug.apk MaroPOS.apk
       - uses: softprops/action-gh-release@v2

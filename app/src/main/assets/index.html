@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.80</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.81</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -375,7 +375,11 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
    <div class="row" style="flex-wrap:wrap"><button id="clIn">Sign in</button><button id="clUp">Create account (first time)</button></div></div>
   <div class="row" id="clOn" hidden style="flex-wrap:wrap"><button id="clPing">Test card connection</button><button id="clOut">Sign out</button></div>
   <label for="sProc">Card payments</label><select id="sProc"><option value="manual">Manual — run card on the Square reader, then tap Approved</option><option value="nmi-live">NMI — LIVE (real cards, real money)</option><option value="nmi-test">NMI — TEST mode (fake cards, no real money)</option><option value="anet-test">Authorize.net — TEST mode (fake cards, no real money)</option></select>
-  <label for="nmiPub">NMI public tokenization key (for LIVE)</label><input id="nmiPub" autocomplete="off" placeholder="checkout_public_…">
+  <label for="nmiPub">NMI public tokenization key (for LIVE)</label><input id="nmiPub" autocomplete="off" placeholder="Tokenization key from NMI → Security Keys">
+  <div id="rdBox" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line,#333)"><b>Card reader (tap, chip, swipe)</b>
+   <div id="rdStat" style="margin:6px 0;color:var(--mute)"></div>
+   <div class="row" style="flex-wrap:wrap"><button id="rdFind">Find reader</button><button id="rdTest">Connect now</button><button id="rdForget">Forget reader</button></div>
+   <div id="rdList"></div></div>
   <div class="row" style="flex-wrap:wrap"><button id="test">Test kitchen</button><button id="testR">Test receipt</button><button id="setCancel">Cancel</button><button class="pri" id="setSave">Save</button></div>
 </div></div>
 
@@ -910,7 +914,7 @@ $('newTab').onclick=()=>{persist();cur=blank();$('mTabs').classList.remove('on')
 $('tabsClose').onclick=()=>$('mTabs').classList.remove('on');
 
 /* ---------- settings ---------- */
-$('openSet').onclick=()=>{drawCloud();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=cfg.printOnline!==false;bgDraw();$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('nmiPub').value=cfg.nmiPub||'';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
+$('openSet').onclick=()=>{drawCloud();rdDraw();$('rlogo').checked=cfg.rlogo!==false;$('smsOn').checked=!!cfg.smsOn;$('pOnline').checked=cfg.printOnline!==false;bgDraw();$('repPh').value=cfg.repPhones!=null?cfg.repPhones:'714-362-6063, 310-622-5894';$('sProc').value=cfg.proc||'manual';$('nmiPub').value=cfg.nmiPub||'';$('ip').value=cfg.ip;$('rip').value=cfg.rip;$('tax').value=cfg.tax;$('svc').value=cfg.svc;$('cols').value=cfg.cols;$('mSet').classList.add('on')};
 $('setCancel').onclick=()=>$('mSet').classList.remove('on');
 function bgDraw(){const W=window.AndroidWatch;$('bgBox').hidden=!W;if(!W)return;$('bgOn').checked=W.on();const ok=W.batteryOk();$('bgBat').hidden=ok;$('bgBatTxt').textContent=ok?'✓ Battery saver will not pause the app':'Android may pause the app to save battery. Tap and choose Allow.'}
 $('bgOn').onchange=()=>{if(window.AndroidWatch){AndroidWatch.set($('bgOn').checked);toast($('bgOn').checked?'Background printing on':'Background printing off')}};
@@ -1097,6 +1101,106 @@ function tenderCard(amt,tip0){const t=totals();$('tBox').classList.add('blackpay
 function beep(){try{const A=window.AudioContext||window.webkitAudioContext;const c=new A();[[0,1046],[0.16,1568]].forEach(([at,f])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,c.currentTime+at);g.gain.exponentialRampToValueAtTime(0.5,c.currentTime+at+0.01);g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+at+0.14);o.connect(g);g.connect(c.destination);o.start(c.currentTime+at);o.stop(c.currentTime+at+0.16)});setTimeout(()=>c.close(),800)}catch(e){}}
 function tapHead(amt,tip){return `<div class="cust" style="text-align:center"><div class="ctop"><button class="clink" id="tNo">Back</button><span></span></div>${LOGO()}
  <div class="cbig" style="margin-bottom:4px">${money(amt+tip)}</div>${tip?`<div class="csub" style="font-size:17px">${money(amt)} + tip ${money(tip)}</div>`:''}${NFC}`}
+/* ---------- Card reader: NMI Payment Device SDK through the Android app (ID TECH VP3350) ----------
+   The reader encrypts the card and NMI's software sends it to NMI. The POS only gets the result and last 4. */
+const RD={cbs:{},n:0,on:{},ready:false,conn:false,busy:false};
+const rdHas=()=>{try{return !!(window.CardReader&&CardReader.sdkInt()>=29)}catch(e){return false}};
+const rdSaved=()=>load('maro.reader',null);
+const rdUse=()=>cfg.proc==='nmi-live'&&rdHas()&&!!rdSaved();
+const b64j=b=>{try{return JSON.parse(decodeURIComponent(escape(atob(b))))}catch(e){return {}}};
+window.readerCb=(id,b)=>{const f=RD.cbs[id];if(f){delete RD.cbs[id];f(b64j(b))}};
+window.readerEv=(name,b)=>{const v=b64j(b);if(name==='onDeviceUpdate'&&/disconnect|unavailable|connectionlost/i.test(v.DEVICE_UPDATE||'')){RD.conn=false}
+ (RD.on[name]||[]).slice().forEach(f=>{try{f(v)}catch(e){}});if(RD.any){try{RD.any(name,v)}catch(e){}}};
+function rdCall(method,params,ms){return new Promise(res=>{const id='r'+(++RD.n);const t=setTimeout(()=>{delete RD.cbs[id];res({RESULT:'False',ERRORS:'Timeout',ERROR_DESCRIPTION:'The reader software did not answer'})},ms||60000);
+ RD.cbs[id]=v=>{clearTimeout(t);res(v)};try{if(method==='init')CardReader.init(id);else CardReader.call(id,method,JSON.stringify(params||{}))}catch(e){clearTimeout(t);delete RD.cbs[id];res({RESULT:'False',ERRORS:'BridgeError',ERROR_DESCRIPTION:e.message})}})}
+const rdOk=r=>!!r&&String(r.RESULT).toLowerCase()==='true';
+const rdAppr=r=>!!r&&String(r.TRANSACTION_RESULT||'').toUpperCase()==='APPROVED'&&!r.ERRORS;
+const RD_SAY={PinPadNotConnected:'The reader is not connected',ConnectionFailed:'Could not reach the reader. Is it on and nearby?',BluetoothNotEnabled:'Turn on Bluetooth on this device',DeviceNotPaired:'Pair the reader in Bluetooth settings first (passkey 123456)',
+ PinPadNotConfigured:'Choose the reader in Settings first',FirmwareUpdateRequired:'The reader needs an update. Tap Connect now in Settings and wait.',ApiKeyNotSet:'Reader key is missing',InvalidApiKey:'NMI did not accept the reader key',
+ MerchantTerminatedTransaction:'Cancelled',TransactionTerminated:'Cancelled',CardEntryTimeout:'No card was presented in time',Timeout:'The reader software did not answer'};
+const rdErr=r=>{const e=String((r&&r.ERRORS)||'').split(/[,;\s]+/).filter(Boolean)[0]||'';return RD_SAY[e]||((r&&r.ERROR_DESCRIPTION)?r.ERROR_DESCRIPTION:'')||(e?e.replace(/([a-z])([A-Z])/g,'$1 $2'):'Unknown reader error')};
+function rdOnce(name,ms){return new Promise(res=>{let t;const f=v=>{off();res(v)};const off=()=>{RD.on[name]=(RD.on[name]||[]).filter(x=>x!==f);clearTimeout(t)};t=setTimeout(()=>{off();res(null)},ms);(RD.on[name]=RD.on[name]||[]).push(f)})}
+async function nmiFn(action,p){const tk=await cloudToken();const r=await fetch(CLOUD.url+'/functions/v1/nmi',{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},body:JSON.stringify(Object.assign({action},p||{}))});
+ if(r.status===401)throw new Error('This device is not signed in for payments. Sign in again in Settings.');return r.json().catch(()=>({ok:false,message:'No answer from the payment server'}))}
+async function rdStart(){if(RD.ready)return;if(!rdHas())throw new Error('The card reader needs the Maro POS app on Android 10 or newer');
+ if(!CardReader.hasPerms()){const w=rdOnce('perms',120000);CardReader.askPerms();const g=await w;if(!(g&&g.granted))throw new Error('Allow "Nearby devices" and "Location" for Maro POS, then try again')}
+ let r=await rdCall('init');if(!rdOk(r))throw new Error('Reader software did not start: '+rdErr(r));
+ const k=await nmiFn('readerKey');if(!k.ok||!k.key)throw new Error(k.message||'Could not get the reader key from the server');
+ r=await rdCall('setProperties',{API_KEY:k.key,ENVIRONMENT:k.env==='production'?'LIVE':'SANDBOX',APPLICATION_IDENTIFIER:'MAROPOS'});
+ if(!rdOk(r))throw new Error('Reader setup failed: '+rdErr(r));RD.env=k.env;RD.ready=true}
+function rdPads(xml){const out=[];try{const d=new DOMParser().parseFromString(xml||'','text/xml');d.querySelectorAll('PinPad').forEach(e=>{const name=(e.textContent||'').trim();if(name)out.push({name,type:e.getAttribute('connection-type')||'',bt:e.getAttribute('bluetooth-id')||''})})}catch(e){}return out}
+async function rdFindPads(){await rdStart();const w=rdOnce('onAvailablePinPads',45000);
+ const r=await rdCall('getAvailablePinPads',{SEARCH_PIN_PADS_BLUETOOTH:'True',SEARCH_PIN_PADS_BLUETOOTH_LE:'True',SEARCH_PIN_PADS_USB:'True',BLE_SCAN_TIME:'8'});
+ if(!rdOk(r)&&r.ERRORS)throw new Error(rdErr(r));const v=await w;if(!v)throw new Error('The search did not finish. Try again.');return rdPads(v.AVAILABLE_PIN_PADS)}
+async function rdConnect(force,say){await rdStart();const rd=rdSaved();if(!rd)throw new Error('Choose a reader in Settings first');if(RD.conn&&!force)return;
+ const sp={PIN_PAD_NAME:rd.name,PIN_PAD_CONNECTION_TYPE:rd.type};if(rd.bt)sp.BLUETOOTH_DEVICE_ID=rd.bt;
+ let r=await rdCall('setProperties',sp);if(!rdOk(r))throw new Error('Reader setup failed: '+rdErr(r));
+ const prog=v=>{if(say&&v.CONFIGURATION_UPDATE)say(rdNice(v.CONFIGURATION_UPDATE))};(RD.on.onConfigurationUpdateListener=RD.on.onConfigurationUpdateListener||[]).push(prog);
+ try{const w=rdOnce('onConnectAndConfigureFinished',600000);r=await rdCall('connectAndConfigure',{});if(!rdOk(r)&&r.ERRORS)throw new Error(rdErr(r));
+  const f=await w;if(!f)throw new Error('The reader did not answer. Is it on and charged?');if(!rdOk(f))throw new Error(rdErr(f));RD.conn=true}
+ finally{RD.on.onConfigurationUpdateListener=(RD.on.onConfigurationUpdateListener||[]).filter(x=>x!==prog)}}
+const RD_STEP={CardEntryPrompted:'Tap, insert or swipe the card',CardSwiped:'Card swiped',SmartcardInserted:'Card inserted, leave it in',CardTapped:'Card tapped',ApplicationSelectionStarted:'Choose the card type',PinEntryStarted:'Enter PIN on the reader',PinEntryCompleted:'PIN entered',
+ OnlineAuthorisation:'Contacting the bank…',OnlineAuthorization:'Contacting the bank…',SmartcardRemovePrompted:'Remove the card',SmartcardRemoved:'Card removed',AmountConfirmationStarted:'Confirm the amount on the reader',SignatureVerificationStarted:'Checking signature…'};
+const rdNice=t=>RD_STEP[t]||String(t||'').replace(/([a-z])([A-Z])/g,'$1 $2');
+/* Run one sale on the reader. ui.say(text) shows progress; ui.pick(names) lets the guest choose a card application. */
+async function rdSale(total,ref,ui){if(RD.busy)throw new Error('The reader is busy with another payment');RD.busy=true;const cents=String(Math.round(total*100));
+ try{ui.say('Connecting to the reader…');await rdConnect(false,ui.say);
+  const answer=(m,v)=>rdCall(m,v,30000);
+  RD.any=async(name,v)=>{const need=String(v.RESPONSE_REQUIRED||'').toLowerCase()==='true';
+   if(name==='onTransactionUpdateListener'){if(v.TRANSACTION_UPDATE)ui.say(rdNice(v.TRANSACTION_UPDATE))}
+   else if(name==='onUserNotification'){if(v.USER_NOTIFICATION)ui.say(rdNice(v.USER_NOTIFICATION))}
+   else if(name==='onApplicationSelection'){const names=[];try{new DOMParser().parseFromString(v.AVAILABLE_APPLICATIONS||'','text/xml').querySelectorAll('Application').forEach(e=>{const n=e.getAttribute('application-name')||(e.textContent||'').trim();if(n)names.push(n)})}catch(e){}
+    if(!names.length){rdCall('terminateTransaction',{});return}const c=names.length===1?names[0]:await ui.pick(names);if(c)answer('continueApplicationSelection',{RESULT:'True',SELECTED_APPLICATION:c});else rdCall('terminateTransaction',{})}
+   else if(!need){}
+   else if(name==='onSignatureVerification')answer('continueSignatureVerification',{RESULT:'True'})
+   else if(name==='onVerifyId')answer('continueIdVerification',{RESULT:'True'})
+   else if(name==='onPartialApproval')answer('continuePartialApproval',{RESULT:'False'})
+   else if(name==='onVoiceReferral')answer('continueVoiceReferral',{RESULT:'False'})
+   else if(name==='onForceAcceptance')answer('continueForceAcceptance',{RESULT:'False'})
+   else if(name==='onDeferredAuthorizationListener')answer('continueDeferredAuthorization',{RESULT:'False'})
+   else if(name==='onSignatureCapture')rdCall('terminateTransaction',{})};
+  const start=async()=>{const done=rdOnce('onTransactionFinishedListener',360000);
+   const r=await rdCall('startTransaction',{AMOUNT:cents,AMOUNT_TYPE:'ACTUAL_AMOUNT',CURRENCY:'USD',USER_REFERENCE:ref,TRANSACTION_TYPE:'SALE',PAYMENT_METHOD:'CARD',AUTO_CONFIRM:'True'});
+   if(!rdOk(r)&&r.ERRORS)return {early:r};return {fin:await done}};
+  let x=await start();
+  if(x.early&&/PinPadNotConnected|ConnectionFailed|ConnectionClosed|NotConnected/i.test(x.early.ERRORS||'')){RD.conn=false;ui.say('Reconnecting to the reader…');await rdConnect(true,ui.say);x=await start()}
+  if(x.early)return {ok:false,message:rdErr(x.early)};const f=x.fin;
+  if(!f){rdCall('terminateTransaction',{});return {ok:false,unknown:true,message:'The reader did not finish. Check NMI before charging again.'}}
+  const res=String(f.TRANSACTION_RESULT||'').toUpperCase();
+  if(res!=='APPROVED')return {ok:false,declined:res==='DECLINED'&&!f.ERRORS,message:f.ERRORS?rdErr(f):(res==='DECLINED'?'Declined':'Not approved')};
+  if(/UNCOMMITTED/i.test(f.TRANSACTION_STATE||'')){ui.say('Finishing…');const c=await rdCall('confirmTransaction',{USER_REFERENCE:ref,AMOUNT:cents},90000);
+   if(!rdAppr(c)){const v=await rdCall('voidTransaction',{USER_REFERENCE:ref},90000);
+    return {ok:false,unknown:!rdAppr(v),message:'The bank approved but the charge could not be completed ('+rdErr(c)+'). '+(rdAppr(v)?'It was cancelled, nothing was charged.':'Check NMI before charging again.')}}}
+  return {ok:true,last4:String(f.MASKED_PAN||'').replace(/\D/g,'').slice(-4),authCode:f.AUTH_CODE||'',transId:f.TRANSACTION_ID||'',ceRef:f.CARD_EASE_REFERENCE||'',cardType:f.CARD_SCHEME_ID||''}}
+ finally{RD.any=null;RD.busy=false}}
+function gwReader(amt,tip){const total=r2(amt+tip);
+ $('tBox').innerHTML=tapHead(amt,tip)+`<h2 style="text-align:center">Tap, insert or swipe</h2>
+ <p id="gwMsg" class="csub" style="font-size:19px;min-height:28px">Starting the reader…</p><div id="rdPick"></div>
+ <button class="cgo" id="gwGo" hidden>Try again</button>
+ <p style="margin-top:14px"><button class="clink" id="rdHand">Enter card by hand instead</button></p></div>`;
+ $('mTender').classList.add('on');let running=false,gone=false;const msg=t=>{const e=$('gwMsg');if(e&&!gone)e.textContent=t};
+ const pick=names=>new Promise(res=>{const b=$('rdPick');if(!b||gone){res(null);return}b.innerHTML=names.map((n,i)=>`<button class="cgo" data-i="${i}" style="margin:6px 0">${esc(n)}</button>`).join('');b.onclick=e=>{const t=e.target.closest('button');if(!t)return;b.innerHTML='';res(names[+t.dataset.i])}});
+ const leave=fn=>async()=>{if(running){msg('Cancelling…');await rdCall('terminateTransaction',{},15000);return}gone=true;fn()};
+ $('tNo').onclick=leave(()=>tenderCard(amt,0));$('rdHand').onclick=leave(()=>gwLive(amt,tip));
+ const run=async()=>{if(running)return;running=true;$('gwGo').hidden=true;$('rdPick').innerHTML='';const ref='M'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  try{const r=await rdSale(total,ref,{say:msg,pick});running=false;if(gone)return;
+   if(!r.ok){msg((r.declined?'Declined. ':'')+(r.declined?'Try another card.':r.message));$('gwGo').hidden=false;return}
+   gone=true;approved(amt,tip,'reader',r.last4,{transId:r.transId,authCode:r.authCode,cardType:r.cardType,gateway:'NMI',captured:true,userRef:ref,ceRef:r.ceRef,reader:true})}
+  catch(e){running=false;msg(e.message);if($('gwGo'))$('gwGo').hidden=false}};
+ $('gwGo').onclick=run;run()}
+/* Settings: card reader */
+function rdDraw(){const box=$('rdBox');if(!box)return;const rd=rdSaved();
+ if(!rdHas()){$('rdStat').textContent=window.CardReader?'The card reader needs Android 10 or newer on this device.':'The card reader works in the Maro POS Android app.';['rdFind','rdTest','rdForget'].forEach(i=>$(i).hidden=true);return}
+ ['rdFind','rdTest','rdForget'].forEach(i=>$(i).hidden=false);$('rdTest').hidden=!rd;$('rdForget').hidden=!rd;
+ $('rdStat').textContent=rd?'Reader: '+rd.name+(RD.conn?' · connected ✓':' · not connected yet')+(cfg.proc==='nmi-live'?'':' · used when Card payments is set to NMI — LIVE'):'No reader chosen. Turn the reader on, pair it in Bluetooth settings (passkey 123456), then tap Find reader.'}
+$('rdFind').onclick=async()=>{$('rdStat').textContent='Searching for readers (about 10 seconds)…';$('rdList').innerHTML='';
+ try{const pads=await rdFindPads();if(!pads.length){$('rdStat').textContent='No reader found. Check it is on and paired in Bluetooth settings (passkey 123456).';return}
+  $('rdStat').textContent='Tap your reader:';$('rdList').innerHTML=pads.map((x,i)=>`<button data-i="${i}" style="display:block;width:100%;margin:6px 0;text-align:left">${esc(x.name)} <small style="color:var(--mute)">${/USB/i.test(x.type)?'USB':'Bluetooth'}</small></button>`).join('');
+  $('rdList').onclick=e=>{const b=e.target.closest('button');if(!b)return;try{localStorage.setItem('maro.reader',JSON.stringify(pads[+b.dataset.i]))}catch(_){}RD.conn=false;$('rdList').innerHTML='';rdDraw();$('rdTest').click()}}
+ catch(e){$('rdStat').textContent=e.message}};
+$('rdTest').onclick=async()=>{$('rdStat').textContent='Connecting… the first time can take a few minutes while the reader updates. Keep it on.';
+ try{await rdConnect(true,t=>{$('rdStat').textContent='Connecting… '+t});rdDraw();toast('Reader connected ✓')}catch(e){$('rdStat').textContent='Not connected: '+e.message}};
+$('rdForget').onclick=async()=>{if(!await ask('Forget this reader?','Card payments go back to typing the card until you choose a reader again.'))return;localStorage.removeItem('maro.reader');RD.conn=false;rdCall('disconnect',{},15000);$('rdList').innerHTML='';rdDraw()};
 function gwTap(amt,tip){$('tBox').innerHTML=tapHead(amt,tip)+`<h2 style="text-align:center">Tap, insert or swipe</h2>
  <p id="gwMsg" style="color:#ffb35c">${gwName()} TEST MODE — a fake Visa ••1111 is charged. No real money moves.</p>
  <button class="cgo" id="gwGo">Charge test card</button></div>`;
@@ -1114,8 +1218,8 @@ function gwLive(amt,tip){const total=r2(amt+tip);
  $('tBox').innerHTML=tapHead(amt,tip)+`<h2 style="text-align:center">Enter card</h2>
  <div class="nmiF"><label>Card number</label><div id="ccnumber"></div><div style="display:flex;gap:12px"><div style="flex:1"><label>Exp (MM/YY)</label><div id="ccexp"></div></div><div style="flex:1"><label>CVV</label><div id="cvv"></div></div></div></div>
  <p id="gwMsg" class="csub">Loading secure card fields…</p>
- <button class="cgo" id="gwGo" disabled>Charge ${money(total)}</button></div>`;
- $('mTender').classList.add('on');$('tNo').onclick=()=>tenderCard(amt,0);
+ <button class="cgo" id="gwGo" disabled>Charge ${money(total)}</button>${rdUse()?'<p style="margin-top:14px"><button class="clink" id="rdBack">Use the card reader instead</button></p>':''}</div>`;
+ $('mTender').classList.add('on');$('tNo').onclick=()=>tenderCard(amt,0);if($('rdBack'))$('rdBack').onclick=()=>gwReader(amt,tip);
  let busy=false;const msg=t=>{$('gwMsg').textContent=t};
  const fail=t=>{busy=false;msg(t);$('gwGo').disabled=false;$('tNo').disabled=false};
  loadCollect().then(()=>{CollectJS.configure({variant:'inline',styleSniffer:false,fieldsAvailableCallback:()=>{msg('Card data goes directly to NMI, the POS never sees it.');$('gwGo').disabled=false},
@@ -1129,7 +1233,7 @@ function gwLive(amt,tip){const total=r2(amt+tip);
     approved(amt,tip,'keyed',l4,{transId:r.transId,authCode:r.authCode,cardType:card.type||'',gateway:'NMI',captured:true})}
    catch(e){fail(e.message)}}})}).catch(e=>fail(e.message));
  $('gwGo').onclick=()=>{if(busy||!window.CollectJS)return;busy=true;$('gwGo').disabled=true;$('tNo').disabled=true;msg('Checking card…');try{CollectJS.startPaymentRequest()}catch(e){fail(e.message)}}}
-function tapCard(amt,tip){$('tBox').classList.add('blackpay');if(cfg.proc==='nmi-live'){gwLive(amt,tip);return}if(/-test$/.test(cfg.proc||'')){gwTap(amt,tip);return}
+function tapCard(amt,tip){$('tBox').classList.add('blackpay');if(cfg.proc==='nmi-live'){if(rdUse())gwReader(amt,tip);else gwLive(amt,tip);return}if(/-test$/.test(cfg.proc||'')){gwTap(amt,tip);return}
  $('tBox').innerHTML=tapHead(amt,tip)+`<h2 style="text-align:center">Tap, insert or swipe</h2>
  <p class="csub">Staff: run ${money(amt+tip)} on the Square reader, then tap Approved.</p>
  <input id="tL4" inputmode="numeric" maxlength="4" placeholder="Last 4 of card (optional)" autocomplete="off" style="max-width:260px;margin:6px auto;display:block;text-align:center">
@@ -1650,7 +1754,13 @@ $('clUp').onclick=async()=>{const email=$('clEmail').value.trim(),pw=$('clPw').v
 $('clOut').onclick=async()=>{if(!await ask('Sign this tablet out of the cloud?','Card processing stops working on this tablet until you sign in again.'))return;cloudS=null;localStorage.removeItem('maro.cloud');drawCloud()};
 $('clPing').onclick=async()=>{toast('Checking…');const was=cfg.proc;cfg.proc=$('sProc').value==='manual'?'nmi-test':$('sProc').value;const nm=gwName();try{const r=await anet('ping');toast(r.ok?nm+' connection OK ✓ ('+r.env+')':nm+' connection failed: '+r.message,5000)}catch(e){toast(e.message,4000)}finally{cfg.proc=was}};
 // reverse a card payment on the gateway: void if not settled yet, otherwise refund
-async function gwReverse(p,amount){const d=await anet('details',{transId:p.transId});if(!d.ok)throw new Error(d.message||'Lookup failed');
+async function gwReverse(p,amount){const d=await anet('details',{transId:p.transId});
+ if(!d.ok&&p.reader&&(p.ceRef||p.userRef)){if(!rdHas())throw new Error('This card was run on the reader. Refund it from an Android device with the Maro POS app, or in the NMI portal.');
+  const full=Math.abs(amount-(p.amount+(p.tip||0)))<0.01;await rdStart();
+  if(full&&p.userRef){const v=await rdCall('voidTransaction',{USER_REFERENCE:p.userRef},90000);if(rdAppr(v))return 'voided'}
+  const q={USER_REFERENCE:'R'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),AMOUNT:String(Math.round(amount*100))};if(p.ceRef)q.CARD_EASE_REFERENCE=p.ceRef;else q.SALE_REFERENCE=p.userRef;
+  const rf=await rdCall('linkedRefundTransaction',q,90000);if(rdAppr(rf))return 'refunded';throw new Error('Reader refund failed: '+rdErr(rf)+'. Refund it in the NMI portal.')}
+ if(!d.ok)throw new Error(d.message||'Lookup failed');
  const full=Math.abs(amount-(p.amount+(p.tip||0)))<0.01;
  if(!full&&!/Authorize/.test(p.gateway||'')&&!/voided|canceled/i.test(d.status||'')){const r=await anet('refund',{transId:p.transId,amount,last4:p.last4});if(!r.ok)throw new Error(r.message);return 'refunded'}
  if(/pendingCapture|PendingSettlement|authorizedPendingCapture|^pending$/i.test(d.status||'')){const v=await anet('void',{transId:p.transId});if(!v.ok)throw new Error(v.message);return 'voided'}
