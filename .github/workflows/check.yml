@@ -1,0 +1,45 @@
+name: Check build
+on:
+  push:
+    branches: [reader]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Load permanent signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set +e
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::KEYSTORE_B64 secret is empty"; exit 1; fi
+          PW=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '[:space:]')
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > $RUNNER_TEMP/maro.jks 2>/dev/null
+          echo "::notice::Key file size $(stat -c%s $RUNNER_TEMP/maro.jks) bytes (expected 2724), password length ${#PW} (expected 32)"
+          FP=$(keytool -list -v -keystore $RUNNER_TEMP/maro.jks -storepass "$PW" 2>&1 | grep SHA256: | head -1)
+          if [ -z "$FP" ]; then echo "::error::Key check failed: $(keytool -list -keystore $RUNNER_TEMP/maro.jks -storepass "$PW" 2>&1 | grep -v Picked | head -2 | tr '\n' ' ')"; exit 1; fi
+          echo "::notice::Signing key $FP"
+          echo "MARO_KEYSTORE=$RUNNER_TEMP/maro.jks" >> $GITHUB_ENV
+          echo "MARO_KEY_PASSWORD=$PW" >> $GITHUB_ENV
+      - name: Fetch card reader libraries (private repo)
+        uses: actions/checkout@v4
+        with:
+          repository: hristofiziev-netizen/maro-pos-nmi-sdk
+          token: ${{ secrets.NMI_SDK_TOKEN }}
+          path: nmi-sdk
+      - name: Place card reader libraries
+        run: |
+          mkdir -p app/libs && cp nmi-sdk/libs/*.jar app/libs/ && rm -rf nmi-sdk
+          echo "::notice::$(ls app/libs | wc -l) reader libraries in place"
+      - run: gradle assembleDebug --no-daemon || (sleep 20 && gradle assembleDebug --no-daemon)
+      - run: ls -la app/build/outputs/apk/debug/
