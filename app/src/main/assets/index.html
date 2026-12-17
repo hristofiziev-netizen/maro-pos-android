@@ -191,7 +191,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
 .kv .tt{font-weight:800;font-size:18px;border-top:1px solid #444;padding-top:6px}
 .ts{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
 .ts th,.ts td{padding:8px 6px;border-bottom:1px solid #3a3633;text-align:left}.ts td.r,.ts th.r{text-align:right;white-space:nowrap}
-.ts .miss{color:#ff8a73;font-weight:700}.ts button{min-height:36px;background:var(--card);padding:0 12px}
+.ts .miss{color:#ff8a73;font-weight:700}.ts button{min-height:36px;background:var(--card);padding:0 12px}.ts{width:100%}.ts tr.main td{border-bottom:0;padding-bottom:2px}.ts td.act{padding-top:2px;text-align:right}.ts td.act button{margin-left:8px}.ts .auto{float:left;color:#ff8a73;font-weight:700;font-size:13px;line-height:36px}
 .erow{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #3a3633}.erow b{flex:1}.erow small{color:var(--mute)}
 .erow button{background:var(--card);padding:0 14px}
 .f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}.f2 label{font-size:13px;color:var(--mute)}
@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.81</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.82</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1322,6 +1322,12 @@ const hfmt=h=>`${Math.floor(h)}h ${p2(Math.round((h%1)*60)%60)}m`;
 
 /* ---------- employee time clock ---------- */
 let clockEmp=null,clockTimer=null,clockBack=null;
+/* Forgotten clock-outs: a shift still open when its day ends is closed at midnight and flagged so a manager fixes the real time. */
+function autoClockOut(){const ps=load('maro.punches',[]);const now=Date.now();let ch=false;
+ ps.forEach(s=>{if(s.out||!s.in)return;const mid=addDays(dayStart(s.in),1);if(now<mid)return;(s.breaks||[]).forEach(b=>{if(!b.e)b.e=Math.max(b.s,mid)});s.out=mid;s.auto=true;s.autoAt=now;ch=true;
+  if(typeof curUser!=='undefined'&&curUser&&curUser.id===s.emp){curUser=null;if($('flClock'))$('flClock').hidden=true}});
+ if(ch){save('maro.punches',ps);if($('pTs')&&typeof tsRange!=='undefined'&&tsRange&&$('tOut')&&$('tOut').innerHTML)try{tsRun()}catch(e){}}return ch}
+setTimeout(autoClockOut,4000);setInterval(autoClockOut,60000);
 function openShift(id){return load('maro.punches',[]).find(s=>s.emp===id&&!s.out)}
 function drawClock(){const s=openShift(clockEmp.id);const onBreak=s&&(s.breaks||[]).some(b=>!b.e);
  $('cName').textContent='Hi, '+clockEmp.name;$('cNow').textContent=fT(Date.now());
@@ -1526,8 +1532,8 @@ function tsRun(){if(!$('tFrom').value||!$('tTo').value)return;tsRange=[fromDateI
  const lab=laborSum(tsRange[0],tsRange[1]);
  $('tOut').innerHTML=(list.length?`<div class="card"><h3>All employees</h3><div class="kv">${kv('Total labor hours',lab.hrs.toFixed(2)+'  ('+hfmt(lab.hrs)+')','tt')}${kv('Total labor cost',money(lab.cost),'tt')}${lab.rows.some(r=>r[2]==null)?kv('Missing hourly rate',lab.rows.filter(r=>r[2]==null).map(r=>r[0]).join(', ')):''}</div></div>`:'')+(list.length?list.map(e=>{const mine=ps.filter(s=>s.emp===e.id).sort((a,b)=>a.in-b.in);const tot=mine.reduce((a,s)=>a+shiftHrs(s),0);
   return `<div class="card"><h3>${esc(e.name)}${e.active===false?' (removed)':''}</h3>
-  <table class="ts"><thead><tr><th>Day</th><th>In</th><th>Out</th><th class="r">Break</th><th class="r">Hours</th><th></th></tr></thead><tbody>
-  ${mine.map(s=>`<tr><td>${esc(fD(s.in))}</td><td>${esc(fT(s.in))}</td><td class="${s.out?'':'miss'}">${s.out?esc(fT(s.out))+(dayStart(s.out)!==dayStart(s.in)?' ('+esc(fD(s.out))+')':''):'Missing'}</td><td class="r">${Math.round(breakMs(s)/60000)}m</td><td class="r">${s.out?shiftHrs(s).toFixed(2):'—'}</td><td class="r"><button data-s="${esc(s.id)}">Edit</button> <button data-sr="${esc(s.id)}">Report</button></td></tr>`).join('')||'<tr><td colspan="6" style="color:var(--mute)">No shifts</td></tr>'}
+  <table class="ts"><thead><tr><th>Day</th><th>In</th><th>Out</th><th class="r">Break</th><th class="r">Hours</th></tr></thead><tbody>
+  ${mine.map(s=>`<tr class="main"><td>${esc(fD(s.in))}</td><td>${esc(fT(s.in))}</td><td class="${s.out&&!s.auto?'':'miss'}">${s.out?esc(fT(s.out))+(dayStart(s.out)!==dayStart(s.in)?' ('+esc(fD(s.out))+')':''):'Missing'}</td><td class="r">${Math.round(breakMs(s)/60000)}m</td><td class="r">${s.out?shiftHrs(s).toFixed(2):'—'}</td></tr><tr><td class="act" colspan="5">${s.auto?'<span class="auto">AUTO CLOCK-OUT</span>':''}<button data-s="${esc(s.id)}">Edit</button><button data-sr="${esc(s.id)}">Report</button></td></tr>`).join('')||'<tr><td colspan="5" style="color:var(--mute)">No shifts</td></tr>'}
   </tbody></table>
   <div class="kv" style="margin-top:10px">${kv('Total hours',tot.toFixed(2)+'  ('+hfmt(tot)+')','tt')}${e.rate?kv('Rate',money(e.rate)+'/hr')+kv('Gross pay',money(tot*e.rate),'tt'):''}</div>
   <button data-add="${esc(e.id)}" style="margin-top:10px;background:var(--card);padding:0 14px">+ Add shift</button></div>`}).join(''):'<p style="color:var(--mute)">No employees yet. Add them in the Employees tab.</p>')}
@@ -1542,14 +1548,14 @@ $('shSave').onclick=()=>{const i=fromDTIn($('shIn').value),o=fromDTIn($('shOut')
  if(!i){toast('Enter clock-in time');return}if(o&&o<=i){toast('Clock out must be after clock in');return}
  const ps=load('maro.punches',[]);let s=shEdit?ps.find(x=>x.id===shEdit.id):null;
  if(!s){s={id:Date.now().toString(36),emp:shEmp};ps.push(s)}
- s.in=i;s.out=o;s.breaks=bm?[{s:i,e:i+bm*60000}]:[];s.edited=Date.now();save('maro.punches',ps);$('mShift').classList.remove('on');tsRun();toast('Shift saved')};
+ s.in=i;s.out=o;s.breaks=bm?[{s:i,e:i+bm*60000}]:[];s.edited=Date.now();delete s.auto;save('maro.punches',ps);$('mShift').classList.remove('on');tsRun();toast('Shift saved')};
 $('shDel').onclick=async()=>{$('mShift').classList.remove('on');if(!await ask('Delete this shift?','This cannot be undone.'))return;save('maro.punches',load('maro.punches',[]).filter(x=>x.id!==shEdit.id));tsRun()};
 $('tPrint').onclick=async()=>{if(!tsRange)tsRun();const R=cfg.rcols||48,P=(a,b)=>pad(a,b,R),L={t:'-'.repeat(R)};
  const es=load('maro.emps',[]),ps=load('maro.punches',[]).filter(s=>s.in>=tsRange[0]&&s.in<tsRange[1]);
  const rows=[{t:'MARO WOOD GRILL',big:1,b:1,c:1},{t:'TIMESHEETS',b:1,c:1},{t:fD(tsRange[0])+' - '+fD(addDays(tsRange[1],-1)),c:1},{t:'Printed '+now(),c:1}];
  es.filter(e=>ps.some(s=>s.emp===e.id)).forEach(e=>{const mine=ps.filter(s=>s.emp===e.id).sort((a,b)=>a.in-b.in);const tot=mine.reduce((a,s)=>a+shiftHrs(s),0);
   rows.push(L,{t:e.name.toUpperCase(),b:1});
-  mine.forEach(s=>rows.push({t:P(`${fD(s.in)}  ${fT(s.in)} - ${s.out?fT(s.out):'MISSING'}`,s.out?shiftHrs(s).toFixed(2)+'h':'--')}));
+  mine.forEach(s=>{rows.push({t:P(`${fD(s.in)}  ${fT(s.in)} - ${s.out?fT(s.out):'MISSING'}`,s.out?shiftHrs(s).toFixed(2)+'h':'--')});if(s.auto)rows.push({t:'   ** AUTO CLOCK-OUT - EDIT ACTUAL TIME **',b:1})});
   rows.push({t:P('Total hours',tot.toFixed(2)),b:1});if(e.rate)rows.push({t:P(`Pay @ ${money(e.rate)}/hr`,money(tot*e.rate)),b:1})});
  const lab=laborSum(tsRange[0],tsRange[1]);rows.push(L,{t:P('TOTAL LABOR HOURS',lab.hrs.toFixed(2)),b:1},{t:P('TOTAL LABOR COST',money(lab.cost)),b:1});
  try{await printRows(rows,'receipt');toast('Timesheets printed ✓')}catch(e){fail(e)}};
