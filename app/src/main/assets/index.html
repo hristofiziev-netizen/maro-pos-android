@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.82</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.83</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -944,7 +944,9 @@ function submitPin(){const e=entry;entry='';drawDots();
  entry=e;badPin()}
 $('pad').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
  if(k==='⌫')entry=entry.slice(0,-1);else if(k==='OK'){if(entry)submitPin();return}else if(entry.length<8)entry+=k;drawDots();
- if(entry===pins.pos)submitPin()};
+ /* A complete, correct PIN goes straight in. Four or more digits that cannot be any PIN blink and clear. */
+ const known=[pins.pos,pins.admin].concat(load('maro.emps',[]).filter(x=>x.active!==false&&x.pin).map(x=>String(x.pin)));
+ if(known.includes(entry))submitPin();else if(entry.length>=4&&!known.some(q=>q.startsWith(entry)))badPin()};
 const PLANS=[
  {name:'Level 1',w:1190,y0:100,h:1800,size:9.4,tables:[['19',150,203],['20',487,200],['21',487,316],['22',487,432],['10',817,198],['11',1031,198],['12',1031,314],['13',1032,462],['13a',1033,578],
   ['18',151,729],['17a',367,728],['17',488,728],['16',818,726],['14',1033,725],
@@ -1078,7 +1080,7 @@ document.querySelectorAll('.ptend').forEach(g=>g.onclick=async e=>{const b=e.tar
  const amt=r2(Math.min(+$('pAmt').value||0,t.due));if(!(amt>0)){toast('Enter the amount to pay');return}
  const tip=type==='Card'?r2(+$('pTip').value||0):0;
  if(type==='Card')tenderCard(amt,tip);else if(type==='Cash')tenderCash(amt);else if(type==='Gift certificate')tenderGift(amt);else tenderOther(amt)});
-function closeTender(){$('mTender').classList.remove('on');$('tBox').classList.remove('blackpay')}
+function closeTender(){gwHook=null;$('mTender').classList.remove('on');$('tBox').classList.remove('blackpay')}
 const NFC=`<div class="nfc"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M6 8.5a6 6 0 0 1 0 7M9.5 6a10 10 0 0 1 0 12M13 3.5a14 14 0 0 1 0 17"/></svg></div>`;
 const LOGO=()=>{const i=document.querySelector('img[alt="Maro Wood Grill"]');return i?`<img class="clogo" src="${i.src}" alt="Maro Wood Grill">`:''};
 function tenderCard(amt,tip0){const t=totals();$('tBox').classList.add('blackpay');
@@ -1099,6 +1101,10 @@ function tenderCard(amt,tip0){const t=totals();$('tBox').classList.add('blackpay
  $('tBox').querySelector('.tipg').onclick=e=>{const b=e.target.closest('button');if(b)go(tb*(+b.dataset.g)/100)};
  $('tCust').onclick=async()=>{const v=parseFloat(await askNum('Tip amount','Enter the tip in dollars (0 for no tip)'));if(v>=0)go(v)}}
 function beep(){try{const A=window.AudioContext||window.webkitAudioContext;const c=new A();[[0,1046],[0.16,1568]].forEach(([at,f])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,c.currentTime+at);g.gain.exponentialRampToValueAtTime(0.5,c.currentTime+at+0.01);g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+at+0.14);o.connect(g);g.connect(c.destination);o.start(c.currentTime+at);o.stop(c.currentTime+at+0.16)});setTimeout(()=>c.close(),800)}catch(e){}}
+/* When set, the card screens charge for something other than the open check (an additional tip) and report back here. */
+let gwHook=null;
+const gwDone=(amt,tip,how,l4,gw)=>{if(gwHook){const h=gwHook;gwHook=null;h.ok(l4,Object.assign({entry:how},gw))}else approved(amt,tip,how,l4,gw)};
+const gwBack=amt=>{if(gwHook){const h=gwHook;gwHook=null;h.cancel()}else tenderCard(amt,0)};
 function tapHead(amt,tip){return `<div class="cust" style="text-align:center"><div class="ctop"><button class="clink" id="tNo">Back</button><span></span></div>${LOGO()}
  <div class="cbig" style="margin-bottom:4px">${money(amt+tip)}</div>${tip?`<div class="csub" style="font-size:17px">${money(amt)} + tip ${money(tip)}</div>`:''}${NFC}`}
 /* ---------- Card reader: NMI Payment Device SDK through the Android app (ID TECH VP3350) ----------
@@ -1181,11 +1187,11 @@ function gwReader(amt,tip){const total=r2(amt+tip);
  $('mTender').classList.add('on');let running=false,gone=false;const msg=t=>{const e=$('gwMsg');if(e&&!gone)e.textContent=t};
  const pick=names=>new Promise(res=>{const b=$('rdPick');if(!b||gone){res(null);return}b.innerHTML=names.map((n,i)=>`<button class="cgo" data-i="${i}" style="margin:6px 0">${esc(n)}</button>`).join('');b.onclick=e=>{const t=e.target.closest('button');if(!t)return;b.innerHTML='';res(names[+t.dataset.i])}});
  const leave=fn=>async()=>{if(running){msg('Cancelling…');await rdCall('terminateTransaction',{},15000);return}gone=true;fn()};
- $('tNo').onclick=leave(()=>tenderCard(amt,0));$('rdHand').onclick=leave(()=>gwLive(amt,tip));
+ $('tNo').onclick=leave(()=>gwBack(amt));$('rdHand').onclick=leave(()=>gwLive(amt,tip));
  const run=async()=>{if(running)return;running=true;$('gwGo').hidden=true;$('rdPick').innerHTML='';const ref='M'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   try{const r=await rdSale(total,ref,{say:msg,pick});running=false;if(gone)return;
    if(!r.ok){msg((r.declined?'Declined. ':'')+(r.declined?'Try another card.':r.message));$('gwGo').hidden=false;return}
-   gone=true;approved(amt,tip,'reader',r.last4,{transId:r.transId,authCode:r.authCode,cardType:r.cardType,gateway:'NMI',captured:true,userRef:ref,ceRef:r.ceRef,reader:true})}
+   gone=true;gwDone(amt,tip,'reader',r.last4,{transId:r.transId,authCode:r.authCode,cardType:r.cardType,gateway:'NMI',captured:true,userRef:ref,ceRef:r.ceRef,reader:true})}
   catch(e){running=false;msg(e.message);if($('gwGo'))$('gwGo').hidden=false}};
  $('gwGo').onclick=run;run()}
 /* Settings: card reader */
@@ -1219,7 +1225,7 @@ function gwLive(amt,tip){const total=r2(amt+tip);
  <div class="nmiF"><label>Card number</label><div id="ccnumber"></div><div style="display:flex;gap:12px"><div style="flex:1"><label>Exp (MM/YY)</label><div id="ccexp"></div></div><div style="flex:1"><label>CVV</label><div id="cvv"></div></div></div></div>
  <p id="gwMsg" class="csub">Loading secure card fields…</p>
  <button class="cgo" id="gwGo" disabled>Charge ${money(total)}</button>${rdUse()?'<p style="margin-top:14px"><button class="clink" id="rdBack">Use the card reader instead</button></p>':''}</div>`;
- $('mTender').classList.add('on');$('tNo').onclick=()=>tenderCard(amt,0);if($('rdBack'))$('rdBack').onclick=()=>gwReader(amt,tip);
+ $('mTender').classList.add('on');$('tNo').onclick=()=>gwBack(amt);if($('rdBack'))$('rdBack').onclick=()=>gwReader(amt,tip);
  let busy=false;const msg=t=>{$('gwMsg').textContent=t};
  const fail=t=>{busy=false;msg(t);$('gwGo').disabled=false;$('tNo').disabled=false};
  loadCollect().then(()=>{CollectJS.configure({variant:'inline',styleSniffer:false,fieldsAvailableCallback:()=>{msg('Card data goes directly to NMI, the POS never sees it.');$('gwGo').disabled=false},
@@ -1228,12 +1234,12 @@ function gwLive(amt,tip){const total=r2(amt+tip);
   fields:{ccnumber:{selector:'#ccnumber',placeholder:'Card number'},ccexp:{selector:'#ccexp',placeholder:'MM / YY'},cvv:{selector:'#cvv',placeholder:'CVV',display:'show'}},
   validationCallback:(f,ok,m)=>{if(!ok&&m)msg(m)},timeoutDuration:15000,timeoutCallback:()=>fail('Card fields timed out, try again'),
   callback:async resp=>{const card=resp.card||{};const l4=String(card.number||'').replace(/\D/g,'').slice(-4);
-   msg('Processing…');try{const r=await anet('charge',{amount:total,tip:tip||undefined,paymentToken:resp.token,last4:l4,cardType:card.type||'',invoice:String(cur.table||cur.id).slice(0,20)});
+   msg('Processing…');try{const r=await anet('charge',{amount:total,tip:tip||undefined,paymentToken:resp.token,last4:l4,cardType:card.type||'',invoice:String(gwHook?gwHook.invoice:(cur.table||cur.id)).slice(0,20)});
     if(!r.ok){fail((r.declined?'Declined':'Not approved')+': '+(r.message||'unknown error'));return}
-    approved(amt,tip,'keyed',l4,{transId:r.transId,authCode:r.authCode,cardType:card.type||'',gateway:'NMI',captured:true})}
+    gwDone(amt,tip,'keyed',l4,{transId:r.transId,authCode:r.authCode,cardType:card.type||'',gateway:'NMI',captured:true})}
    catch(e){fail(e.message)}}})}).catch(e=>fail(e.message));
  $('gwGo').onclick=()=>{if(busy||!window.CollectJS)return;busy=true;$('gwGo').disabled=true;$('tNo').disabled=true;msg('Checking card…');try{CollectJS.startPaymentRequest()}catch(e){fail(e.message)}}}
-function tapCard(amt,tip){$('tBox').classList.add('blackpay');if(cfg.proc==='nmi-live'){if(rdUse())gwReader(amt,tip);else gwLive(amt,tip);return}if(/-test$/.test(cfg.proc||'')){gwTap(amt,tip);return}
+function tapCard(amt,tip){gwHook=null;$('tBox').classList.add('blackpay');if(cfg.proc==='nmi-live'){if(rdUse())gwReader(amt,tip);else gwLive(amt,tip);return}if(/-test$/.test(cfg.proc||'')){gwTap(amt,tip);return}
  $('tBox').innerHTML=tapHead(amt,tip)+`<h2 style="text-align:center">Tap, insert or swipe</h2>
  <p class="csub">Staff: run ${money(amt+tip)} on the Square reader, then tap Approved.</p>
  <input id="tL4" inputmode="numeric" maxlength="4" placeholder="Last 4 of card (optional)" autocomplete="off" style="max-width:260px;margin:6px auto;display:block;text-align:center">
@@ -1459,15 +1465,17 @@ function runReport(from,to,title,inclOpen){const sales=load('maro.sales',[]).fil
  lastRep.boxes=[['Total sales',money(r.net)],['House accounts',money(Object.values(r.house).reduce((a,h)=>a+h.t,0))],['Tips',money(r.tips)],['Covers',String(r.covers)],['Check average',money(avg)],['Labor',money(lab.cost),r.net?(lab.cost/r.net*100).toFixed(1)+'% of sales · '+hfmt(lab.hrs):hfmt(lab.hrs)]];
  const isShort=repKind==='short';$('rStep3').hidden=false;
  $('rOut').innerHTML=`<div class="boxes">${lastRep.boxes.map(([k,v,sub])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b>${sub?`<small style="margin-top:2px">${esc(sub)}</small>`:''}</div>`).join('')}</div>`+(isShort?blocksHtml(head,[['EMPLOYEE HOURS',lastRep.emp]]):blocksHtml(head,blocks))+(r.checks?'':'<p style="color:var(--mute)">No closed checks in this period yet. Sales are recorded when a table is closed.</p>')+`<button class="big" id="${isShort?'rPrint':'rPrintFull'}" style="margin-top:14px;min-height:64px;font-size:20px">${isShort?'Print short report':'Print full report'}</button>`;
+ /* Printing the daily report (short or long) also texts the headline numbers to the phones in Settings. */
+ const repText=()=>{try{const ph=String(cfg.repPhones!=null?cfg.repPhones:'7143626063,3106225894').split(/[,;\s]+/).map(x=>x.replace(/\D/g,'')).filter(x=>x.length>=10);if(!ph.length)return;
+   const txt='Maro Wood Grill · '+lastRep.head[0]+'\n'+lastRep.head[2].replace(/ -$/,'')+' – '+lastRep.head[3]+'\n'+lastRep.boxes.map(([k,v,sub])=>k+': '+v+(sub?' ('+sub+')':'')).join('\n');
+   const ob=load('maro.outbox',[]);ph.forEach(n=>ob.push({id:'rep-'+Date.now()+'-'+n,kind:'text',to:n,raw:txt,ts:Date.now(),tries:0}));save('maro.outbox',ob);flushOutbox();
+   if(!cfg.smsOn)toast('Report saved to text '+ph.length+' numbers once text messages are turned on',3500)}catch(e){}};
  if($('rPrint'))$('rPrint').onclick=async()=>{const R=cfg.rcols||48;const H=lastRep.head;const rr=[{t:H[0],big:1,b:1},...H.slice(1).map(t=>({t})),{t:'='.repeat(R)}];
   lastRep.boxes.forEach(([k,v,sub])=>{rr.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1});if(sub)rr.push({t:pad('',sub,R)})});rr.push({t:'='.repeat(R)});
   rr.push({t:'EMPLOYEE HOURS',b:1},{t:'-'.repeat(R)});lastRep.emp.forEach(([k,v,bold])=>rr.push(bold?{t:pad(k,v,R),b:1}:{t:pad(k,v,R)}));rr.push({t:'-'.repeat(R)});
   try{await printRows(rr,'receipt');toast('Short report printed ✓')}catch(e){fail(e)}
-  try{const ph=String(cfg.repPhones!=null?cfg.repPhones:'7143626063,3106225894').split(/[,;\s]+/).map(x=>x.replace(/\D/g,'')).filter(x=>x.length>=10);if(ph.length){
-   const txt='Maro Wood Grill · '+lastRep.head[0]+'\n'+lastRep.head[2].replace(/ -$/,'')+' – '+lastRep.head[3]+'\n'+lastRep.boxes.map(([k,v,sub])=>k+': '+v+(sub?' ('+sub+')':'')).join('\n');
-   const ob=load('maro.outbox',[]);ph.forEach(n=>ob.push({id:'rep-'+Date.now()+'-'+n,kind:'text',to:n,raw:txt,ts:Date.now(),tries:0}));save('maro.outbox',ob);flushOutbox();
-   if(!cfg.smsOn)toast('Report saved to text '+ph.length+' numbers once text messages are turned on',3500)}}catch(e){}};
- if($('rPrintFull'))$('rPrintFull').onclick=async()=>{const rr=blocksRows(lastRep.head,lastRep.blocks);const R=cfg.rcols||48;const bx=[{t:'='.repeat(R)}];lastRep.boxes.forEach(([k,v,sub])=>{bx.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1});if(sub)bx.push({t:pad('',sub,R)})});bx.push({t:'='.repeat(R)});rr.splice(1+3,0,...bx);try{await printRows(rr,'receipt');toast('Report printed ✓')}catch(e){fail(e)}}}
+  repText()};
+ if($('rPrintFull'))$('rPrintFull').onclick=async()=>{const rr=blocksRows(lastRep.head,lastRep.blocks);const R=cfg.rcols||48;const bx=[{t:'='.repeat(R)}];lastRep.boxes.forEach(([k,v,sub])=>{bx.push({t:pad(k.toUpperCase(),v,Math.floor(R/2)),big:1,b:1});if(sub)bx.push({t:pad('',sub,R)})});bx.push({t:'='.repeat(R)});rr.splice(1+3,0,...bx);try{await printRows(rr,'receipt');toast('Report printed ✓')}catch(e){fail(e)}repText()}}
 function empHours(from,to){const es=load('maro.emps',[]),ps=load('maro.punches',[]).filter(x=>x.in>=from&&x.in<to);const rows=[];let all=0;
  const ids=[...new Set([...es.map(e=>e.id),...ps.map(x=>x.emp)])];
  ids.forEach(id=>{const e=es.find(y=>y.id===id)||{name:'Unknown'};const mine=ps.filter(x=>x.emp===id).sort((a,b)=>a.in-b.in);
@@ -1650,7 +1658,7 @@ function tipCharge(i,k,delta,nv){const x=load('maro.sales',[])[i];const p0=x.pay
  $('tBox').innerHTML=`<div class="cust" style="text-align:center"><div class="ctop"><button class="clink" id="tNo">Cancel</button><span></span></div>${LOGO()}
   <div class="csub" style="font-size:20px">Additional tip for ${esc(chkName(x))}</div><div class="cbig" style="margin-bottom:4px">${money(delta)}</div>${NFC}
   <h2 style="text-align:center">Tap, insert or swipe</h2>
-  ${test?`<p id="gwMsg" style="color:#ffb35c">${gwName()} TEST MODE — a fake Visa ••1111 is charged.</p><button class="cgo" id="tGo">Charge test card</button>`:`<p class="csub">Staff: run ${money(delta)} on the Square reader, then tap Approved.</p><input id="tL4" inputmode="numeric" maxlength="4" placeholder="Last 4 of card (optional)" autocomplete="off" style="max-width:260px;margin:6px auto;display:block;text-align:center"><button class="cgo" id="tGo" style="background:#3f9b63;color:#fff">Approved</button>`}</div>`;
+  ${test?`<p id="gwMsg" style="color:#ffb35c">${gwName()} TEST MODE — a fake Visa ••1111 is charged.</p><button class="cgo" id="tGo">Charge test card</button>`:`<p class="csub">Staff: run ${money(delta)} on your card terminal first, then tap Approved. The POS does not charge the card here.</p><input id="tL4" inputmode="numeric" maxlength="4" placeholder="Last 4 of card (optional)" autocomplete="off" style="max-width:260px;margin:6px auto;display:block;text-align:center"><button class="cgo" id="tGo" style="background:#3f9b63;color:#fff">Approved</button>`}</div>`;
  $('mTender').classList.add('on');$('tNo').onclick=()=>{closeTender();openCheck(i)};
  const done=(gw,l4)=>{beep();const all=load('maro.sales',[]);const y=all[i];
   y.payments.push(Object.assign({type:'Card',amount:0,tip:delta,tipOnly:true,ofPayment:k,last4:String(l4||'').replace(/\D/g,'').slice(-4),ts:Date.now()},gw||{}));
@@ -1659,6 +1667,8 @@ function tipCharge(i,k,delta,nv){const x=load('maro.sales',[])[i];const p0=x.pay
   $('tBox').innerHTML=`<div class="cust" style="text-align:center">${LOGO()}<div class="okmark">✓</div><h2 style="text-align:center;margin:6px 0 0">Tip added</h2><div class="csub" style="font-size:18px">${money(delta)} charged · total tip now ${money(y.tip)}</div>
    <button class="cgo" id="tPr" style="margin-top:26px">Print receipt</button><div class="smalls"><button class="clink" id="tFin">Done</button></div></div>`;
   $('tFin').onclick=()=>{closeTender();openCheck(i)};$('tPr').onclick=async()=>{const keep=cur;cur=tabFromSale(y);try{await printBill(true)}finally{cur=keep}closeTender();openCheck(i)}};
+ if(cfg.proc==='nmi-live'){gwHook={invoice:'TIP '+chkName(x),ok:(l4,gw)=>done(gw,l4),cancel:()=>{closeTender();openCheck(i)}};(rdUse()?gwReader:gwLive)(delta,0);
+  const h=$('tBox').querySelector('.cust');if(h){const n=document.createElement('div');n.className='csub';n.style.fontSize='20px';n.textContent='Additional tip for '+chkName(x);const big=h.querySelector('.cbig');if(big)h.insertBefore(n,big);else h.prepend(n)}return}
  $('tGo').onclick=async()=>{if(!test){done(null,$('tL4').value);return}
   $('tGo').disabled=true;$('gwMsg').textContent='Processing…';
   try{const r=await anet('charge',{amount:delta,tip:delta,testCard:true,invoice:('TIP-'+(x.table||x.id)).slice(0,20)});
@@ -2136,6 +2146,32 @@ function receiptHtml(sale,tab){const t=totals(tab),H=v=>esc(String(v)),M=v=>mone
 ${pays?`<div style="height:1px;background:#e8e3dc;margin:18px 0 8px"></div><table width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${pays}</table>`:''}
 <div style="text-align:center;margin-top:20px;font-weight:700;color:#6b645d">Thank you for dining with us!</div>
 <div style="text-align:center;margin-top:18px;padding-top:18px;border-top:1px solid #e8e3dc"><div style="color:#6b645d;font-size:14px;margin-bottom:10px">Enjoyed your visit? Please consider leaving us a review on Google.</div><a href="https://search.google.com/local/writereview?placeid=ChIJ11fnsKfl3IARtOwP3V6I87M" style="text-decoration:none;display:block;font-size:34px;letter-spacing:6px;color:#f4b400;line-height:1.2;margin-bottom:12px">★★★★★</a><a href="https://search.google.com/local/writereview?placeid=ChIJ11fnsKfl3IARtOwP3V6I87M" style="display:inline-block;background:#1a1816;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 26px;border-radius:999px">Leave a review</a></div></div></div></body></html>`}
+/* Picture receipt for text messages: the same rows as the printed receipt, drawn as an image with the logo. */
+let _rcLogo=null;const rcLogo=()=>_rcLogo||(_rcLogo=new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=GC_LOGO}));
+async function receiptJpeg(tab){const W=1080,M=84,gold='#b38a2e',ink='#111',F=(px,b)=>`${b?'700 ':''}${px}px "Helvetica Neue",Helvetica,Arial,sans-serif`;
+ const c=document.createElement('canvas'),g=c.getContext('2d');const logo=await rcLogo();
+ const cash=v=>/^-?\d+\.\d\d$/.test(v)?(v[0]==='-'?'-$'+v.slice(1):'$'+v):v;
+ const ops=[];let y=70;const add=(h,fn)=>{const y0=y;ops.push(()=>fn(y0));y+=h};
+ const fit=(txt,px,b,max)=>{g.font=F(px,b);while(px>34&&g.measureText(txt).width>max){px-=2;g.font=F(px,b)}return px};
+ if(logo){const lw=640,lh=Math.round(lw*logo.height/logo.width);add(lh+6,y0=>g.drawImage(logo,(W-lw)/2,y0,lw,lh))}
+ else add(110,y0=>{g.font=F(92,1);g.textAlign='center';g.fillStyle=ink;g.fillText('MARO WOOD GRILL',W/2,y0+84)});
+ add(84,y0=>{g.font=F(62,1);g.textAlign='center';g.fillStyle=ink;try{g.letterSpacing='5px'}catch(e){}g.fillText('LAGUNA BEACH',W/2,y0+60);try{g.letterSpacing='0px'}catch(e){}});
+ const dots=y0=>{g.save();g.strokeStyle='#222';g.lineWidth=3;g.setLineDash([3,9]);g.beginPath();g.moveTo(M,y0+22);g.lineTo(W-M,y0+22);g.stroke();g.restore()};
+ const rows=billRows(true,tab,44).filter(r=>!r.logo&&!r.qr&&!(r.big&&r.c));let prevBlank=false,first=true;
+ rows.forEach(r=>{const raw=r.t||'';const t=raw.trim();
+  if(!t){if(!prevBlank)add(18,()=>{});prevBlank=true;return}prevBlank=false;
+  if(/^[-=]+$/.test(t)){add(46,dots);first=true;return}
+  if(r.c){if(/^PAID|^Thank you/i.test(t)){add(70,y0=>{g.strokeStyle=gold;g.lineWidth=3;g.beginPath();g.moveTo(M+20,y0+34);g.lineTo(W/2-60,y0+34);g.moveTo(W/2+60,y0+34);g.lineTo(W-M-20,y0+34);g.stroke();g.fillStyle=gold;g.beginPath();g.arc(W/2,y0+34,11,0,7);g.fill()});
+     add(84,y0=>{g.font=F(50,1);g.textAlign='center';g.fillStyle=ink;try{g.letterSpacing='3px'}catch(e){}g.fillText(t.replace(' - ',' – '),W/2,y0+58);try{g.letterSpacing='0px'}catch(e){}});return}
+    add(60,y0=>{g.font=F(44);g.textAlign='center';g.fillStyle=ink;g.fillText(t,W/2,y0+44)});return}
+  const m=raw.match(/^(\s*)(.*?)(?:\s{2,}(\S.*))?$/);const ind=m[1].length,left=m[2].trim(),right=cash((m[3]||'').trim());
+  if(r.big){add(22,()=>{});add(112,y0=>{g.fillStyle='#f6ecd0';g.beginPath();if(g.roundRect)g.roundRect(M-22,y0,W-2*M+44,104,12);else g.rect(M-22,y0,W-2*M+44,104);g.fill();g.fillStyle=ink;g.textAlign='left';g.font=F(70,1);g.fillText(left,M,y0+78);g.textAlign='right';g.fillText(right,W-M,y0+78)});add(14,()=>{});return}
+  const sub=ind>=2,px0=sub?38:46,bold=r.b||(first&&/^(Table |To go)/.test(left));first=false;
+  add(sub?52:62,y0=>{g.font=F(46,bold);const rw=right?g.measureText(right).width+30:0;const x=M+(sub?40:0);const px=fit(left,px0,bold,W-2*M-rw-(sub?40:0));
+   g.font=F(px,bold);g.textAlign='left';g.fillStyle=sub?'#555':ink;g.fillText(left,x,y0+(sub?38:46));if(right){g.font=F(sub?40:46,bold);g.textAlign='right';g.fillStyle=ink;g.fillText(right,W-M,y0+(sub?38:46))}})});
+ y+=56;c.width=W;c.height=y;g.fillStyle='#fff';g.fillRect(0,0,W,y);
+ g.strokeStyle=gold;g.lineWidth=7;g.beginPath();if(g.roundRect)g.roundRect(36,30,W-72,y-60,30);else g.rect(36,30,W-72,y-60);g.stroke();
+ ops.forEach(f=>f());return c.toDataURL('image/jpeg',0.9)}
 function smsText(tab){const skip=/^(1915 South Coast|Laguna Beach|949\.793|www\.)/;
  const L=billRows(true,tab,34).filter(r=>!r.logo&&!r.qr&&r.t&&!/^-+$/.test(r.t)&&!skip.test(r.t.trim())).map(r=>r.t.trim().replace(/ {2,}/g,'  '));
  return 'Maro Wood Grill receipt\n'+L.join('\n')+'\nQuestions? 949-793-4044. Msg & data rates may apply. Reply HELP for help, STOP to opt out.'}
@@ -2172,9 +2208,9 @@ async function flushOutbox(){if(flushing||!cloudS)return;flushing=true;
  try{const ob=load('maro.outbox',[]);const sales=load('maro.sales',[]);
   for(const m of ob.filter(m=>!m.sent&&(m.kind==='email'||m.kind==='gift'||(m.kind==='text'&&cfg.smsOn))&&m.tries<(m.kind==='text'?300:8))){if(m.raw){m.tries++;try{const tk=await cloudToken();const r=await fetch(CLOUD.url+'/functions/v1/sms',{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},body:JSON.stringify({action:'send',to:m.to,text:m.raw})});const j=await r.json().catch(()=>({}));if(j.ok)m.sent=Date.now();else m.err=j.message||('HTTP '+r.status)}catch(e){m.err=e.message}continue}
    const x0=sales.find(y=>y.id===m.saleId);if(!x0){m.tries=99;continue}const x={tab:tabFromSale(x0)};
-   m.tries++;try{const tk=await cloudToken();const logo=EMAIL_LOGO;
+   m.tries++;try{const tk=await cloudToken();const logo=EMAIL_LOGO;let pic;if(m.kind==='text'){try{pic=(await receiptJpeg(x.tab)).split(',')[1]}catch(e){pic=undefined}}
     const r=await fetch(CLOUD.url+'/functions/v1/'+(m.kind==='text'?'sms':'receipt'),{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},
-     body:JSON.stringify(m.kind==='gift'?(g=>({to:m.to,subject:'Your Maro Wood Grill Gift Certificate'+(g.no?' #'+g.no:'')+' · '+money(g.amt),text:'Maro Wood Grill Gift Certificate'+(g.no?' No. '+g.no:'')+' — '+money(g.amt)+'. Present this certificate at time of purchase.',html:giftHtml(g,x0.closed||Date.now()),logo:GC_LOGO,logoW:190}))(giftLines(x0)[m.gi]||{no:'',amt:0}):m.kind==='text'?{action:'send',to:m.to,text:smsText(x.tab)}:{to:m.to,subject:'Your receipt from Maro Wood Grill',text:receiptText(x.tab),html:receiptHtml(x0,x.tab),logo})});
+     body:JSON.stringify(m.kind==='gift'?(g=>({to:m.to,subject:'Your Maro Wood Grill Gift Certificate'+(g.no?' #'+g.no:'')+' · '+money(g.amt),text:'Maro Wood Grill Gift Certificate'+(g.no?' No. '+g.no:'')+' — '+money(g.amt)+'. Present this certificate at time of purchase.',html:giftHtml(g,x0.closed||Date.now()),logo:GC_LOGO,logoW:190}))(giftLines(x0)[m.gi]||{no:'',amt:0}):m.kind==='text'?{action:'send',to:m.to,text:smsText(x.tab),image:pic}:{to:m.to,subject:'Your receipt from Maro Wood Grill',text:receiptText(x.tab),html:receiptHtml(x0,x.tab),logo})});
     const j=await r.json().catch(()=>({}));if(j.ok){m.sent=Date.now()}else m.err=j.message||('HTTP '+r.status)}catch(e){m.err=e.message}}
   save('maro.outbox',ob)}finally{flushing=false}}
 setInterval(flushOutbox,5*60*1000);setTimeout(flushOutbox,8000);
