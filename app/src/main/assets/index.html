@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.84</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.85</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1143,16 +1143,27 @@ async function rdStart(){if(RD.ready)return;if(!rdHas())throw new Error('The car
  r=await rdCall('setProperties',{API_KEY:k.key,ENVIRONMENT:k.env==='production'?'LIVE':'SANDBOX',APPLICATION_IDENTIFIER:'MAROPOS'});
  if(!rdOk(r))throw new Error('Reader setup failed: '+rdErr(r));RD.env=k.env;RD.ready=true}
 function rdPads(xml){const out=[];try{const d=new DOMParser().parseFromString(xml||'','text/xml');d.querySelectorAll('PinPad').forEach(e=>{const name=(e.textContent||'').trim();if(name)out.push({name,type:e.getAttribute('connection-type')||'',bt:e.getAttribute('bluetooth-id')||''})})}catch(e){}return out}
-async function rdFindPads(){await rdStart();const w=rdOnce('onAvailablePinPads',45000);
+async function rdFindPads(){await rdStart();RD.busy=true;try{const w=rdOnce('onAvailablePinPads',45000);
  const r=await rdCall('getAvailablePinPads',{SEARCH_PIN_PADS_BLUETOOTH:'True',SEARCH_PIN_PADS_BLUETOOTH_LE:'True',SEARCH_PIN_PADS_USB:'True',BLE_SCAN_TIME:'8'});
- if(!rdOk(r)&&r.ERRORS)throw new Error(rdErr(r));const v=await w;if(!v)throw new Error('The search did not finish. Try again.');return rdPads(v.AVAILABLE_PIN_PADS)}
-async function rdConnect(force,say){await rdStart();const rd=rdSaved();if(!rd)throw new Error('Choose a reader in Settings first');if(RD.conn&&!force)return;
- const sp={PIN_PAD_NAME:rd.name,PIN_PAD_CONNECTION_TYPE:rd.type};if(rd.bt)sp.BLUETOOTH_DEVICE_ID=rd.bt;
- let r=await rdCall('setProperties',sp);if(!rdOk(r))throw new Error('Reader setup failed: '+rdErr(r));
- const prog=v=>{if(say&&v.CONFIGURATION_UPDATE)say(rdNice(v.CONFIGURATION_UPDATE))};(RD.on.onConfigurationUpdateListener=RD.on.onConfigurationUpdateListener||[]).push(prog);
- try{const w=rdOnce('onConnectAndConfigureFinished',600000);r=await rdCall('connectAndConfigure',{});if(!rdOk(r)&&r.ERRORS)throw new Error(rdErr(r));
-  const f=await w;if(!f)throw new Error('The reader did not answer. Is it on and charged?');if(!rdOk(f))throw new Error(rdErr(f));RD.conn=true}
- finally{RD.on.onConfigurationUpdateListener=(RD.on.onConfigurationUpdateListener||[]).filter(x=>x!==prog)}}
+ if(!rdOk(r)&&r.ERRORS)throw new Error(rdErr(r));const v=await w;if(!v)throw new Error('The search did not finish. Try again.');return rdPads(v.AVAILABLE_PIN_PADS)}finally{RD.busy=false}}
+async function rdConnect(force,say){if(RD.connP){try{await RD.connP}catch(e){}if(RD.conn)return}
+ RD.connP=(async()=>{await rdStart();const rd=rdSaved();if(!rd)throw new Error('Choose a reader in Settings first');if(RD.conn&&!force)return;
+  const sp={PIN_PAD_NAME:rd.name,PIN_PAD_CONNECTION_TYPE:rd.type};if(rd.bt)sp.BLUETOOTH_DEVICE_ID=rd.bt;
+  let r=await rdCall('setProperties',sp);if(!rdOk(r))throw new Error('Reader setup failed: '+rdErr(r));
+  const prog=v=>{if(say&&v.CONFIGURATION_UPDATE)say(rdNice(v.CONFIGURATION_UPDATE))};(RD.on.onConfigurationUpdateListener=RD.on.onConfigurationUpdateListener||[]).push(prog);
+  const ce=m=>{const e=new Error(m);e.conn=true;return e};
+  try{RD.conn=false;const w=rdOnce('onConnectAndConfigureFinished',600000);r=await rdCall('connectAndConfigure',{});if(!rdOk(r)&&r.ERRORS)throw ce(rdErr(r));
+   const f=await w;if(!f)throw ce('The reader did not answer. Is it on and charged?');if(!rdOk(f))throw ce(rdErr(f));RD.conn=true}
+  finally{RD.on.onConfigurationUpdateListener=(RD.on.onConfigurationUpdateListener||[]).filter(x=>x!==prog)}})();
+ try{await RD.connP}finally{RD.connP=null}}
+/* The reader switches itself off when idle. The POS remembers it, checks on it, and reconnects by itself when it is back on. */
+async function rdStatus(){const r=await rdCall('getStatus',{},15000);let st='',bat='';try{const d=new DOMParser().parseFromString(r.PAYMENT_DEVICE_STATUS||'','text/xml');st=((d.querySelector('Status')||{}).textContent||'').trim();bat=((d.querySelector('BatteryChargePercentage')||{}).textContent||'').trim()}catch(e){}
+ return {known:!!st,connected:/connected/i.test(st)&&!/dis|un/i.test(st),bat}}
+async function rdKeep(){if(RD.keeping||RD.busy||RD.connP||!rdUse()||document.hidden||!cloudS)return;RD.keeping=true;const was=RD.conn+'|'+(RD.bat||'');
+ try{if(RD.ready){const st=await rdStatus();if(st.known&&!RD.busy&&!RD.connP){RD.conn=st.connected;RD.bat=st.bat}}
+  if(!RD.conn&&!RD.busy&&!RD.connP){try{await rdConnect(true)}catch(e){}}
+  if(was!==RD.conn+'|'+(RD.bat||'')&&!RD.busy)rdDraw()}catch(e){}finally{RD.keeping=false}}
+setTimeout(rdKeep,7000);setInterval(rdKeep,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(rdKeep,1500)});
 const RD_STEP={CardEntryPrompted:'Tap, insert or swipe the card',CardSwiped:'Card swiped',SmartcardInserted:'Card inserted, leave it in',CardTapped:'Card tapped',ApplicationSelectionStarted:'Choose the card type',PinEntryStarted:'Enter PIN on the reader',PinEntryCompleted:'PIN entered',
  OnlineAuthorisation:'Contacting the bank…',OnlineAuthorization:'Contacting the bank…',SmartcardRemovePrompted:'Remove the card',SmartcardRemoved:'Card removed',AmountConfirmationStarted:'Confirm the amount on the reader',SignatureVerificationStarted:'Checking signature…'};
 const rdNice=t=>RD_STEP[t]||String(t||'').replace(/([a-z])([A-Z])/g,'$1 $2');
@@ -1177,7 +1188,7 @@ async function rdSale(total,ref,ui){if(RD.busy)throw new Error('The reader is bu
    const r=await rdCall('startTransaction',{AMOUNT:cents,AMOUNT_TYPE:'ACTUAL_AMOUNT',CURRENCY:'USD',USER_REFERENCE:ref,TRANSACTION_TYPE:'SALE',PAYMENT_METHOD:'CARD',AUTO_CONFIRM:'True'});
    if(!rdOk(r)&&r.ERRORS)return {early:r};return {fin:await done}};
   let x=await start();
-  if(x.early&&/PinPadNotConnected|ConnectionFailed|ConnectionClosed|NotConnected/i.test(x.early.ERRORS||'')){RD.conn=false;ui.say('Reconnecting to the reader…');await rdConnect(true,ui.say);x=await start()}
+  if(x.early){RD.conn=false;ui.say('Reconnecting to the reader…');await rdConnect(true,ui.say);x=await start()}
   if(x.early)return {ok:false,message:rdErr(x.early)};const f=x.fin;
   if(!f){rdCall('terminateTransaction',{});return {ok:false,unknown:true,message:'The reader did not finish. Check NMI before charging again.'}}
   const res=String(f.TRANSACTION_RESULT||'').toUpperCase();
@@ -1194,19 +1205,21 @@ function gwReader(amt,tip){const total=r2(amt+tip);
  <p style="margin-top:14px"><button class="clink" id="rdHand">Enter card by hand instead</button></p></div>`;
  $('mTender').classList.add('on');let running=false,gone=false;const msg=t=>{const e=$('gwMsg');if(e&&!gone)e.textContent=t};
  const pick=names=>new Promise(res=>{const b=$('rdPick');if(!b||gone){res(null);return}b.innerHTML=names.map((n,i)=>`<button class="cgo" data-i="${i}" style="margin:6px 0">${esc(n)}</button>`).join('');b.onclick=e=>{const t=e.target.closest('button');if(!t)return;b.innerHTML='';res(names[+t.dataset.i])}});
- const leave=fn=>async()=>{if(running){msg('Cancelling…');await rdCall('terminateTransaction',{},15000);return}gone=true;fn()};
+ let waiting=false,tries=0;const leave=fn=>async()=>{if(waiting){gone=true;fn();return}if(running){msg('Cancelling…');await rdCall('terminateTransaction',{},15000);return}gone=true;fn()};
  $('tNo').onclick=leave(()=>gwBack(amt));$('rdHand').onclick=leave(()=>gwLive(amt,tip));
  const run=async()=>{if(running)return;running=true;$('gwGo').hidden=true;$('rdPick').innerHTML='';const ref='M'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   try{const r=await rdSale(total,ref,{say:msg,pick});running=false;if(gone)return;
    if(!r.ok){msg((r.declined?'Declined. ':'')+(r.declined?'Try another card.':r.message));$('gwGo').hidden=false;return}
    gone=true;gwDone(amt,tip,'reader',r.last4,{transId:r.transId,authCode:r.authCode,cardType:r.cardType,gateway:'NMI',captured:true,userRef:ref,ceRef:r.ceRef,reader:true})}
-  catch(e){running=false;msg(e.message);if($('gwGo'))$('gwGo').hidden=false}};
- $('gwGo').onclick=run;run()}
+  catch(e){running=false;if(gone)return;
+   if(e.conn&&tries++<45){waiting=true;msg('Turn the reader on. It will connect by itself…');await new Promise(r=>setTimeout(r,4000));waiting=false;if(!gone)run();return}
+   msg(e.message);if($('gwGo'))$('gwGo').hidden=false}};
+ $('gwGo').onclick=()=>{tries=0;run()};run()}
 /* Settings: card reader */
 function rdDraw(){const box=$('rdBox');if(!box)return;const rd=rdSaved();
  if(!rdHas()){$('rdStat').textContent=window.CardReader?'The card reader needs Android 10 or newer on this device.':'The card reader works in the Maro POS Android app.';['rdFind','rdTest','rdForget'].forEach(i=>$(i).hidden=true);return}
  ['rdFind','rdTest','rdForget'].forEach(i=>$(i).hidden=false);$('rdTest').hidden=!rd;$('rdForget').hidden=!rd;
- $('rdStat').textContent=rd?'Reader: '+rd.name+(RD.conn?' · connected ✓':' · not connected yet')+(cfg.proc==='nmi-live'?'':' · used when Card payments is set to NMI — LIVE'):'No reader chosen. Turn the reader on, pair it in Bluetooth settings (passkey 123456), then tap Find reader.'}
+ $('rdStat').textContent=rd?'Reader: '+rd.name+(RD.conn?' · connected ✓'+(RD.bat?' · battery '+RD.bat+'%':''):' · off or out of range (it reconnects by itself when turned on)')+(cfg.proc==='nmi-live'?'':' · used when Card payments is set to NMI — LIVE'):'No reader chosen. Turn the reader on, pair it in Bluetooth settings (passkey 123456), then tap Find reader.'}
 $('rdFind').onclick=async()=>{$('rdStat').textContent='Searching for readers (about 10 seconds)…';$('rdList').innerHTML='';
  try{const pads=await rdFindPads();if(!pads.length){$('rdStat').textContent='No reader found. Check it is on and paired in Bluetooth settings (passkey 123456).';return}
   $('rdStat').textContent='Tap your reader:';$('rdList').innerHTML=pads.map((x,i)=>`<button data-i="${i}" style="display:block;width:100%;margin:6px 0;text-align:left">${esc(x.name)} <small style="color:var(--mute)">${/USB/i.test(x.type)?'USB':'Bluetooth'}</small></button>`).join('');
