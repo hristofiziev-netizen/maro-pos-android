@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.87</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.88</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1154,17 +1154,20 @@ async function rdConnect(force,say){if(RD.connP){try{await RD.connP}catch(e){}if
   const prog=v=>{if(say&&v.CONFIGURATION_UPDATE)say(rdNice(v.CONFIGURATION_UPDATE))};(RD.on.onConfigurationUpdateListener=RD.on.onConfigurationUpdateListener||[]).push(prog);
   const ce=m=>{const e=new Error(m);e.conn=true;return e};
   try{RD.conn=false;const w=rdOnce('onConnectAndConfigureFinished',600000);r=await rdCall('connectAndConfigure',{});if(!rdOk(r)&&r.ERRORS)throw ce(rdErr(r));
-   const f=await w;if(!f)throw ce('The reader did not answer. Is it on and charged?');if(!rdOk(f))throw ce(rdErr(f));RD.conn=true}
+   const f=await w;if(!f)throw ce('The reader did not answer. Is it on and charged?');if(!rdOk(f))throw ce(rdErr(f));RD.conn=true;RD.miss=0;RD.next=0}
   finally{RD.on.onConfigurationUpdateListener=(RD.on.onConfigurationUpdateListener||[]).filter(x=>x!==prog)}})();
  try{await RD.connP}finally{RD.connP=null}}
 /* The reader switches itself off when idle. The POS remembers it, checks on it, and reconnects by itself when it is back on. */
 async function rdStatus(){const r=await rdCall('getStatus',{},15000);let st='',bat='';try{const d=new DOMParser().parseFromString(r.PAYMENT_DEVICE_STATUS||'','text/xml');st=((d.querySelector('Status')||{}).textContent||'').trim();bat=((d.querySelector('BatteryChargePercentage')||{}).textContent||'').trim()}catch(e){}
  return {known:!!st,connected:/connected/i.test(st)&&!/dis|un/i.test(st),bat}}
-async function rdKeep(){if(RD.keeping||RD.busy||RD.connP||!rdUse()||document.hidden||!cloudS)return;RD.keeping=true;const was=RD.conn+'|'+(RD.bat||'');
+async function rdKeep(){if(RD.keeping||RD.busy||RD.connP||!rdUse()||document.hidden||!cloudS)return;const now=Date.now();if(now-(RD.touch||0)<6000||now<(RD.next||0))return;RD.keeping=true;const was=RD.conn+'|'+(RD.bat||'');
  try{if(RD.ready){const st=await rdStatus();if(st.known&&!RD.busy&&!RD.connP){RD.conn=st.connected;RD.bat=st.bat}}
   if(!RD.conn&&!RD.busy&&!RD.connP){try{await rdConnect(true)}catch(e){}}
+  /* connected: look again in 30 s. Off: try again after 1, 2, 4, then every 5 minutes, so a reader that is put away does not slow the POS down. */
+  if(RD.conn){RD.miss=0;RD.next=Date.now()+30000}else{RD.miss=(RD.miss||0)+1;RD.next=Date.now()+Math.min(300000,60000*Math.pow(2,RD.miss-1))}
   if(was!==RD.conn+'|'+(RD.bat||'')&&!RD.busy)rdDraw()}catch(e){}finally{RD.keeping=false}}
-setTimeout(rdKeep,7000);setInterval(rdKeep,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(rdKeep,1500)});
+['touchstart','touchmove','scroll','keydown'].forEach(ev=>addEventListener(ev,()=>{RD.touch=Date.now()},{passive:true,capture:true}));
+setTimeout(rdKeep,7000);setInterval(rdKeep,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(rdKeep,1500)});
 const RD_STEP={CardEntryPrompted:'Tap, insert or swipe the card',CardSwiped:'Card swiped',SmartcardInserted:'Card inserted, leave it in',CardTapped:'Card tapped',ApplicationSelectionStarted:'Choose the card type',PinEntryStarted:'Enter PIN on the reader',PinEntryCompleted:'PIN entered',
  OnlineAuthorisation:'Contacting the bank…',OnlineAuthorization:'Contacting the bank…',SmartcardRemovePrompted:'Remove the card',SmartcardRemoved:'Card removed',AmountConfirmationStarted:'Confirm the amount on the reader',SignatureVerificationStarted:'Checking signature…'};
 const rdNice=t=>RD_STEP[t]||String(t||'').replace(/([a-z])([A-Z])/g,'$1 $2');
@@ -1923,20 +1926,25 @@ setInterval(()=>window.syncTick(),5000);setTimeout(()=>window.syncTick(),1500);
 let purTab='inv',purInv=[],purVen=[],purEd=null,purItem=null,purMrg=null,purF={ven:'',days:365};
 const purD=s=>{if(!s)return'';const [y,m,d]=String(s).split('-');return `${+m}/${+d}/${String(y).slice(2)}`};
 /* pack size written in the item name ("Lamb rack 29.7 lb", "Artichoke 18CT"): used to track the price per lb / per piece */
-const PUR_SZ=/(?:(\d+(?:\.\d+)?)\s*x\s*)?(\d+(?:\.\d+)?)\s*(lbs?|#|oz|kg|ct|ea|pcs?|pk|gal|gl|dz)(?![a-z])/i;
-function purSize(l){const nm=String(l.name||'');const m=nm.match(PUR_SZ);if(!m||/\d\s*[\/-]\s*$/.test(nm.slice(0,m.index)))return null;const n=r2((m[1]?+m[1]:1)*+m[2]);if(!(n>0))return null;let u=m[3].toLowerCase();if(u==='lbs'||u==='#')u='lb';if(u==='pcs')u='pc';if(u==='gl')u='gal';return{n,u,wt:/^(lb|oz|kg)$/.test(u)}}
+const PUR_SZ=/(?:(\d+(?:\.\d+)?)\s*x\s*)?(\d+(?:\.\d+)?)\s*(lbs?|#|oz|kg|ct|each|ea|pcs?|pk|gal|gl|dz)(?![a-z])/i;
+function purSize(l){const nm=String(l.name||'');const m=nm.match(PUR_SZ);if(!m||/\d\s*[\/-]\s*$/.test(nm.slice(0,m.index)))return null;const n=r2((m[1]?+m[1]:1)*+m[2]);if(!(n>0))return null;let u=m[3].toLowerCase();if(u==='lbs'||u==='#')u='lb';if(u==='pcs')u='pc';if(u==='each')u='ea';if(u==='gl')u='gal';return{n,u,wt:/^(lb|oz|kg)$/.test(u)}}
 const purBase=l=>{const z=purSize(l);return(z&&z.wt?String(l.name).replace(PUR_SZ,' '):String(l.name)).replace(/\s+/g,' ').trim()};
 /* similar names blend into one item: sizes, plurals, word order and filler words are ignored ("Shishito peppers 5 lb" = "PEPPERS-SHISHITO" = "Shishito") */
-const PUR_STOP=new Set('fresh bulk choice case cs jumbo medium large small whole washed trimmed usda grade premium select fancy natural each ea pack pk bag bg lu the and of'.split(' '));
+const PUR_STOP=new Set('fresh bulk choice case cs jumbo medium large small whole washed trimmed usda grade premium select fancy natural each ea pack pk bag bg lu lump gl gal lb lbs ct oz dz sk bu jr fl bx the and of'.split(' '));
 const PUR_CAT=new Set(['pepper','herb']);
 let purAlias={};
-function purNorm(name){let t=String(name||'').replace(new RegExp(PUR_SZ.source,'gi'),' ').toLowerCase().replace(/[^a-z]+/g,' ').trim().split(' ').filter(w=>w.length>1&&!PUR_STOP.has(w)).map(w=>w.length>3&&/ies$/.test(w)?w.slice(0,-3)+'y':w.length>3&&/oes$/.test(w)?w.slice(0,-2):w.length>3&&/s$/.test(w)&&!/ss$/.test(w)?w.slice(0,-1):w);
+const _purN=new Map();let purVer=0,_purIt=null,_purIx=null;
+function purNorm(name){const nk=String(name||'');const hit=_purN.get(nk);if(hit!==undefined)return hit;const v=purNorm0(nk);_purN.set(nk,v);return v}
+function purNorm0(name){let t=String(name||'').replace(new RegExp(PUR_SZ.source,'gi'),' ').toLowerCase().replace(/[^a-z]+/g,' ').trim().split(' ').filter(w=>w.length>1&&!PUR_STOP.has(w)).map(w=>w.length>3&&/ies$/.test(w)?w.slice(0,-3)+'y':w.length>3&&/oes$/.test(w)?w.slice(0,-2):w.length>3&&/s$/.test(w)&&!/ss$/.test(w)?w.slice(0,-1):w);
  const c=t.filter(w=>!PUR_CAT.has(w));if(c.length)t=c;return[...new Set(t)].sort().join(' ')}
-const purKey=(inv,l)=>{let k=purNorm(l.name)||String(l.name).toLowerCase();for(let i=0;i<5&&purAlias[k];i++)k=purAlias[k];return k};
-async function purLoad(){try{let al;[purInv,purVen,al]=await Promise.all([syFetch('invoices?select=*&order=inv_date.desc,created_at.desc&limit=2000'),syFetch('vendors?select=*&order=name.asc'),syFetch('purchase_alias?select=k,target').catch(()=>[])]);purAlias={};(al||[]).forEach(x=>purAlias[x.k]=x.target);purInv=purInv||[];purVen=purVen||[]}catch(e){toast(e.message||'Could not load invoices',4000)}}
+let purCode={};
+const purKey=(inv,l)=>{let k=(l.code&&purCode[(inv.vendor_name||'')+'|'+l.code])||purNorm(l.name)||String(l.name).toLowerCase();for(let i=0;i<5&&purAlias[k];i++)k=purAlias[k];return k};
+async function purLoad(){try{let al;[purInv,purVen,al]=await Promise.all([syFetch('invoices?select=*&order=inv_date.desc,created_at.desc&limit=2000'),syFetch('vendors?select=*&order=name.asc'),syFetch('purchase_alias?select=k,target').catch(()=>[])]);purAlias={};(al||[]).forEach(x=>purAlias[x.k]=x.target);purInv=purInv||[];purVen=purVen||[];purCodes()}catch(e){toast(e.message||'Could not load invoices',4000)}}
+function purCodes(){purVer++;_purIt=null;_purIx=null;purCode={};purInv.slice().sort((a,b)=>String(a.inv_date||'').localeCompare(String(b.inv_date||''))).forEach(inv=>(inv.lines||[]).forEach(l=>{if(!l.code||l.fee||!l.name)return;const ck=(inv.vendor_name||'')+'|'+l.code;if(!purCode[ck]){const k=purNorm(l.name);if(k)purCode[ck]=k}}))}
 async function purOpen(){purEd=null;purItem=null;$('purBody').innerHTML='<p style="color:var(--mute)">Loading…</p>';await purLoad();if(purTab==='review')purTab='inv';purDraw()}
 async function purFn(body){const tk=await cloudToken();const r=await fetch(CLOUD.url+'/functions/v1/invoices',{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},body:JSON.stringify(body||{})});return r.json()}
-function purItems(){const since=purF.days?Date.now()-purF.days*864e5:0;const M={};
+function purItems(){const sig=purVer+'|'+purF.ven+'|'+purF.days;if(_purIt&&_purIt.sig===sig)return _purIt.list;const list=purItems0();_purIt={sig,list};return list}
+function purItems0(){const since=purF.days?Date.now()-purF.days*864e5:0;const M={};
  purInv.filter(i=>(i.status==='saved'||(i.status==='review'&&i.inv_date&&(i.lines||[]).some(l=>!l.fee&&l.name&&(+l.price||+l.ext))))&&(!purF.ven||i.vendor_name===purF.ven)).slice().sort((a,b)=>String(a.inv_date).localeCompare(String(b.inv_date))).forEach(inv=>{const t=new Date(inv.inv_date+'T12:00:00').getTime();
   (inv.lines||[]).forEach(l=>{if(l.fee)return;const k=purKey(inv,l);const m=M[k]=M[k]||{k,vens:new Set(),names:new Set(),code:'',name:l.name,unit:l.unit||'',hist:[],spent:0,n:0};m.vens.add(inv.vendor_name||'?');m.names.add(l.name);const z=purSize(l);{const nn=(z?String(l.name).replace(PUR_SZ,' '):String(l.name)).replace(/\s+/g,' ').trim();const sc=x=>(/[a-z]/.test(x)?1000:0)+x.length;if(!m._nm||sc(nn)>sc(m._nm)){m._nm=nn}m.name=m._nm}m.unit=l.unit||m.unit;if(z){m.per=z.u}const pr=+l.price||0;m.hist.push({rev:inv.status!=='saved',un:l.unit||'',ven:inv.vendor_name||'',d:inv.inv_date,t,price:pr,qty:+l.qty||0,ext:+l.ext||0,no:inv.number,z,per:z?r2(pr/z.n):null});if(t>=since){m.spent+=+l.ext||0;m.n++}})});
  Object.values(M).forEach(m=>{m.vendor=[...m.vens].join(', ');const all=m.hist.every(h=>h.z&&h.z.u===m.per);m.usePer=all&&!!m.per;m.hist.forEach(h=>{h.v=m.usePer?h.per:h.price});m.vu=m.usePer?m.per:m.unit});
@@ -1965,10 +1973,12 @@ function purDraw(){const rev=purInv.filter(i=>i.status==='review');const B=$('pu
  B.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:10px"><select id="purVen">${venOpt}</select><select id="purDays">${[[30,'Last 30 days'],[90,'Last 90 days'],[180,'Last 6 months'],[365,'Last year'],[0,'All time']].map(([d,n])=>`<option value="${d}"${purF.days===d?' selected':''}>${n}</option>`).join('')}</select></div><input id="purQ" type="search" placeholder="Search items (okra, salmon, vendor…)" autocomplete="off" value="${esc(purF.q||'')}" style="margin-bottom:10px">`+
   (its.length?`<p style="color:var(--mute);margin:0 0 10px">${its.length} items · ${money(its.reduce((a,m)=>a+m.spent,0))} spent</p>`+its.map(m=>{const h=m.hist,last=h[h.length-1],prev=h[h.length-2];return `<div class="harow hm" data-item="${esc(m.k)}" data-q="${esc(([m.name,m.vendor].concat([...m.names])).join(' ').toLowerCase())}"><div><b style="font-size:17px">${esc(m.name)}</b><small>${esc(m.vendor)}</small><small>${money(last.v)}${m.vu?'/'+esc(m.vu):''}${m.usePer&&last.z?' ('+last.z.n+' '+last.z.u+')':''} · bought ${m.n}×</small>${prev?'<small style="display:block">'+purChg(last.v,prev.v)+'</small>':''}</div><b>${money(m.spent)}</b></div>`}).join('')+'<p id="purNone" hidden style="color:var(--mute)">No items match.</p>':'<p style="color:var(--mute)">No invoices in this period yet.</p>');
  const qi=$('purQ');if(qi){const flt=()=>{purF.q=qi.value;const w=qi.value.toLowerCase().split(/\s+/).filter(Boolean);let n=0;B.querySelectorAll('[data-item]').forEach(e=>{const ok=w.every(x=>e.dataset.q.includes(x));e.style.display=ok?'':'none';if(ok)n++});const nn=$('purNone');if(nn)nn.hidden=n>0};qi.oninput=flt;flt()}}
-/* On an open invoice: how each line's price compares with the last time that item was bought (any vendor, any earlier invoice).
+/* On an open invoice: how each line's price compares with the last time that item was bought (same vendor first, otherwise any vendor).
    One arrow = under 20% change, two = 20% to under 50%, three = 50% or more. Red is up, green is down. */
-function purPrev(inv,l){if(l.fee||!l.name)return null;const k=purKey(inv,l),d=String(inv.inv_date||'9999');let best=null;
- purInv.forEach(o=>{if(o.id===inv.id||!o.inv_date||String(o.inv_date)>d)return;(o.lines||[]).forEach(x=>{if(x.fee||!x.name||!(+x.price))return;if(purKey(o,x)!==k)return;if(!best||String(o.inv_date)>String(best.o.inv_date))best={o,x}})});return best}
+function purIndex(){if(_purIx&&_purIx.ver===purVer)return _purIx.m;const m=new Map();purInv.forEach(o=>{if(!o.inv_date)return;(o.lines||[]).forEach(x=>{if(x.fee||!x.name||!(+x.price))return;const k=purKey(o,x);let a=m.get(k);if(!a)m.set(k,a=[]);a.push({o,x})})});
+ m.forEach(a=>a.sort((p,q)=>String(q.o.inv_date).localeCompare(String(p.o.inv_date))));_purIx={ver:purVer,m};return m}
+function purPrev(inv,l){if(l.fee||!l.name)return null;const d=String(inv.inv_date||'9999');const a=(purIndex().get(purKey(inv,l))||[]).filter(e=>e.o.id!==inv.id&&String(e.o.inv_date)<=d);
+ return a.find(e=>e.o.vendor_name===inv.vendor_name)||a[0]||null}
 function purArrow(inv,l){if(l.fee||!l.name)return'';const pv=purPrev(inv,l);if(!pv||!(+l.price))return pv?'':'<small class="parw" style="color:var(--mute)">first time on an invoice</small>';
  const za=purSize(l),zb=purSize(pv.x);let a=+l.price,b=+pv.x.price,u='';if(za&&zb&&za.u===zb.u){a=a/za.n;b=b/zb.n;u='/'+za.u}
  const when=purD(pv.o.inv_date)+(pv.o.vendor_name&&pv.o.vendor_name!==inv.vendor_name?' · '+esc(pv.o.vendor_name):'');
