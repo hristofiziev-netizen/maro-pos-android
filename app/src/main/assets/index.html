@@ -120,7 +120,7 @@ header h1{font-size:20px;margin:0 auto 0 0;letter-spacing:.02em}header h1 b{colo
 .send{background:var(--ember);color:#fff;grid-column:1/-1;font-size:18px;min-height:56px}
 .bill{background:#1a1816;color:#fff;grid-column:1/-1}.payb{grid-column:1/-1;background:#3f9b63;color:#fff;font-size:18px;min-height:56px}.vchk{grid-column:1/-1;background:none;border:2px solid #d9472b!important;color:#b23a22;min-height:44px}.clr{background:#ece5d9}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
-.modal.on{display:flex}#mTender{z-index:11}#mAsk{z-index:12}
+.modal.on{display:flex}#mTender{z-index:11}#mAsk,#mMgr{z-index:12}
 .box{background:var(--panel);border-radius:16px;padding:18px;width:min(520px,100%);max-height:90vh;overflow-y:auto}
 .box h2{margin:0 0 10px;font-size:22px}
 .opts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.85</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.86</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1104,7 +1104,8 @@ function tenderCard(amt,tip0){const t=totals();$('tBox').classList.add('blackpay
   <h2 style="margin:26px 0 0">Add a tip</h2>
   <div class="tipg">${[20,22,25].map(p=>`<button data-g="${p}">${p}%<small>${money(r2(tb*p/100))}</small></button>`).join('')}</div>
   <div class="smalls"><button class="clink" id="tCust">Other amount</button></div></div></div>`;
- $('mTender').classList.add('on');$('tNo').onclick=closeTender;
+ /* This screen is handed to the guest: leaving it (Cancel or the phone's Back button) needs the manager PIN. */
+ $('mTender').classList.add('on');$('tNo').onclick=async()=>{if(await askMgr('Manager PIN to cancel this payment'))closeTender()};
  const go=g=>tapCard(amt,r2(g));
  $('tBox').querySelector('.tipg').onclick=e=>{const b=e.target.closest('button');if(b)go(tb*(+b.dataset.g)/100)};
  $('tCust').onclick=async()=>{const v=parseFloat(await askNum('Tip amount','Enter the tip in dollars (0 for no tip)'));if(v>=0)go(v)}}
