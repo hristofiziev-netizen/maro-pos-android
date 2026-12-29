@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        walletOff();
         if (pendingApk != null && canInstall()) { Uri u = pendingApk; pendingApk = null; launchInstall(u); }
     }
 
@@ -110,6 +111,31 @@ public class MainActivity extends Activity {
     };
 
     /** Called from the web page: app version and in-app update. */
+    /**
+     * While Maro POS is on screen, stop this phone's own wallet (Google Wallet / Samsung Wallet) from paying.
+     * A card reader held against the phone would otherwise charge the phone owner's card.
+     * Android's "reader mode" turns off card emulation for the foreground app only; the wallet works again
+     * as soon as the POS is closed or sent to the background.
+     */
+    private void walletOff() {
+        try {
+            android.nfc.NfcAdapter a = android.nfc.NfcAdapter.getDefaultAdapter(this);
+            if (a == null || !a.isEnabled()) return;
+            // Poll only for a tag type that is practically never met, so the phone's own NFC field stays as quiet as possible.
+            int flags = android.nfc.NfcAdapter.FLAG_READER_NFC_BARCODE | android.nfc.NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK | android.nfc.NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS;
+            a.enableReaderMode(this, tag -> { }, flags, null);
+        } catch (Throwable ignored) { }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        try {
+            android.nfc.NfcAdapter a = android.nfc.NfcAdapter.getDefaultAdapter(this);
+            if (a != null) a.disableReaderMode(this);
+        } catch (Throwable ignored) { }
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);

@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.83</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.84</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -881,7 +881,15 @@ function billRows(paid,tab,R0){const cur=tab;
  if(t.svc)rows.push({t:P(`Service charge ${cfg.svc}%`,t.svc.toFixed(2))});
  rows.push({t:P(cur.taxExempt?'Sales tax (removed)':`Sales tax ${cfg.tax}%`,t.tax.toFixed(2))},{t:pad('TOTAL',money(t.grand),Math.floor(R/2)),big:1,b:1},{t:''});
  if(paid){(cur.payments||[]).forEach(p=>{rows.push({t:P(p.type+(p.last4?' xxxx'+p.last4:'')+(p.ref?' '+p.ref:''),money(p.amount))});if(p.tip)rows.push({t:P('  Tip',money(p.tip))});if(p.change)rows.push({t:P('  Change',money(p.change))})});
-  if(t.tips)rows.push({t:P('TOTAL WITH TIP',money(t.grand+t.tips)),b:1});rows.push({t:''},{t:'PAID - THANK YOU',b:1,c:1})}
+  if(t.tips)rows.push({t:P('TOTAL WITH TIP',money(t.grand+t.tips)),b:1});
+  const paidAll=r2((cur.payments||[]).reduce((a,p)=>a+p.amount+(p.tip||0),0)),rf=(cur.refunds||[]),rfT=r2(rf.reduce((a,x)=>a+x.amount,0));
+  if(cur.voidedCheck){rows.push(line);(cur.payments||[]).forEach(p=>{const amt=r2(p.amount+(p.tip||0));if(!amt)return;rows.push({t:P(p.type+(p.last4?' xxxx'+p.last4:'')+' '+(p.reversed==='refunded'?'REFUNDED':'VOIDED'),'-'+money(amt))})});
+   rows.push({t:pad('BALANCE',money(0),Math.floor(R/2)),big:1,b:1},{t:''},{t:'*** CHECK VOIDED ***',b:1,c:1},{t:'Voided '+fDT(cur.voidedAt||Date.now()),c:1},
+    {t:(cur.payments||[]).some(p=>p.reversed==='refunded')?'Refunds take a few business days to appear.':((cur.payments||[]).some(p=>p.type==='Card')?'You were not charged. A pending charge':'You were not charged.'),c:1});
+   if((cur.payments||[]).some(p=>p.type==='Card')&&!(cur.payments||[]).some(p=>p.reversed==='refunded'))rows.push({t:'may show briefly, then drop off.',c:1});rows.push({t:'THANK YOU',b:1,c:1})}
+  else if(rf.length){rows.push(line);rf.forEach(x=>rows.push({t:P('Refund to '+x.method+' '+fD(x.ts),'-'+money(x.amount))}));
+   rows.push({t:pad('NET PAID',money(Math.max(0,r2(paidAll-rfT))),Math.floor(R/2)),big:1,b:1},{t:''},{t:rfT>=paidAll-0.005?'*** REFUNDED IN FULL ***':'*** PARTIAL REFUND ***',b:1,c:1},{t:'Card refunds take a few business days.',c:1},{t:'THANK YOU',b:1,c:1})}
+  else rows.push({t:''},{t:'PAID - THANK YOU',b:1,c:1})}
  else{const pd=(cur.payments||[]).filter(p=>!p.reversed&&!p.tipOnly);if(pd.length){pd.forEach(p=>rows.push({t:P('Paid: '+p.type+(p.last4?' xxxx'+p.last4:''),'-'+money(p.amount))}));rows.push({t:pad('BALANCE DUE',money(Math.max(0,t.grand-pd.reduce((a,p)=>a+p.amount,0))),Math.floor(R/2)),big:1,b:1})}rows.push({t:''},{t:'Thank you!',b:1,c:1})}
  rows.push({t:'www.marowoodgrill.com',c:1});
  return rows}
@@ -1648,8 +1656,8 @@ function drawChecks(){const all=load('maro.sales',[]);const q=$('cSearch').value
   return hd+`<button class="crow" data-i="${i}"><b>${esc(chkName(x))}${tags}</b><span class="amt2">${money((x.grand||0)+(x.tip||0))}</span><small>${fT(x.closed)}${x.server?' · '+esc(x.server):''} · ${esc(payTxt(x))}</small><small>${x.tip?'tip '+money(x.tip):''}</small></button>`}).join('')
   ||'<p style="color:var(--mute)">No checks'+(q?' match.':' in this period.')+'</p>'}
 $('cList').onclick=e=>{const b=e.target.closest('.crow');if(!b)return;if(b.dataset.open){const t=tabs[b.dataset.open];if(t)openOrder(t);return}openCheck(+b.dataset.i)};
-function tabFromSale(x){if(x.tab)return JSON.parse(JSON.stringify(x.tab));
- return{id:x.id,table:x.table,guests:x.guests,server:x.server,type:x.type,opened:x.opened,payments:JSON.parse(JSON.stringify(x.payments||[])),voids:x.voids||[],
+function tabFromSale(x){if(x.tab){const t0=JSON.parse(JSON.stringify(x.tab));t0.payments=JSON.parse(JSON.stringify(x.payments||t0.payments||[]));if(x.voidedCheck){t0.voidedCheck=true;t0.voidedAt=x.voidedAt}if((x.refunds||[]).length)t0.refunds=JSON.parse(JSON.stringify(x.refunds));return t0}
+ return{voidedCheck:x.voidedCheck||undefined,voidedAt:x.voidedAt,refunds:(x.refunds||[]).length?JSON.parse(JSON.stringify(x.refunds)):undefined,id:x.id,table:x.table,guests:x.guests,server:x.server,type:x.type,opened:x.opened,payments:JSON.parse(JSON.stringify(x.payments||[])),voids:x.voids||[],
   disc:x.disc?{kind:'$',val:x.disc,label:x.discLabel||'Discount'}:undefined,taxExempt:!!x.house,
   lines:(x.lines||[]).map(l=>({name:l.name,base:l.name,price:r2(l.total/(l.qty||1)),temp:'',addons:[],mods:[],note:'',allergy:false,qty:l.qty||1,sent:true,course:1,bar:!!l.bar,gift:!!l.gift,cat:l.cat||''}))}}
 
