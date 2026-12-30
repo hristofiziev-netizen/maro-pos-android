@@ -236,7 +236,7 @@ body:not([data-v=lock]) #lock,body:not([data-v=floor]) #floor,body:not([data-v=o
   <div class="dots" id="dots"></div>
   <div class="pad" id="pad"></div>
   <button class="cbreak" id="shareApp" style="margin-top:10px">Share app</button>
-  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.88</div>
+  <div id="appVer" style="margin-top:8px;font-size:12px;opacity:.5">Version 3.89</div>
 </div>
 <div id="clock">
   <h2 id="cName"></h2>
@@ -1831,7 +1831,20 @@ function runTax(){if(!$('txFrom').value)txPreset('tm');
   <div style="font-size:15px;color:var(--mute);margin-top:14px">Sales tax collected</div><div style="font-size:44px;font-weight:800;margin:2px 0 12px">${money(L.net)}</div>
   ${k('Tax charged on checks',money(L.tax))}${L.refTax?k('Less tax on refunds','-'+money(L.refTax)):''}${k('Net sales tax collected',money(L.net),1)}
   <div class="sh" style="margin-top:14px">Sales</div>${k('Taxable sales (after discounts &amp; refunds)',money(L.taxable))}${k('Tax-exempt sales'+(L.house?' (incl. house accounts '+money(L.house)+')':''),money(L.exempt))}${k('Gift certificates sold (not taxed)',money(L.gift))}${k('Tax rate',L.rate+'%')}
-  <div class="row" style="margin-top:14px"><button class="pri" id="txPrint" style="flex:1">Print</button></div></div>`;
+  <div class="row" style="margin-top:14px"><button class="pri" id="txPrint" style="flex:1">Print</button></div>
+  <div class="row" style="margin-top:10px"><button id="txEmail" style="flex:1">Email report</button></div></div>`;
+ $('txEmail').onclick=async()=>{const to=await askText('Email the sales tax report','Send it to this address:',cfg.taxEmail||'marolagunabeach@gmail.com');if(to==null)return;const addr=String(to).trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)){toast('That email address does not look right',3500);return}
+  const per=fD(L.from)+' '+new Date(L.from).getFullYear()+' – '+fD(L.to-1)+' '+new Date(L.to-1).getFullYear();
+  const lines=[['Checks',String(L.n)],['Taxable sales (after discounts & refunds)',money(L.taxable)],['Tax-exempt sales'+(L.house?' (incl. house accounts '+money(L.house)+')':''),money(L.exempt)],['Gift certificates sold (not taxed)',money(L.gift)],['Tax rate',L.rate+'%'],['Tax charged on checks',money(L.tax)]];
+  if(L.refTax)lines.push(['Less tax on refunds','-'+money(L.refTax)]);
+  const text='Maro Wood Grill - Sales tax report\n'+per+'\n\n'+lines.map(x=>x[0]+': '+x[1]).join('\n')+'\n\nNET SALES TAX COLLECTED: '+money(L.net)+'\n\nSent from Maro POS on '+now();
+  const tr=(a,b,big)=>`<tr><td style="padding:${big?'14px':'8px'} 0;border-top:${big?'2px solid #1a1816':'1px solid #e8e4dc'};font-size:${big?'17px':'15px'};${big?'font-weight:bold;':''}color:#1a1816">${esc(a)}</td><td align="right" style="padding:${big?'14px':'8px'} 0;border-top:${big?'2px solid #1a1816':'1px solid #e8e4dc'};font-size:${big?'20px':'15px'};${big?'font-weight:bold;':''}color:#1a1816;white-space:nowrap">${esc(b)}</td></tr>`;
+  const html=`<div style="background:#f4f1ea;padding:24px 0;font-family:Arial,Helvetica,sans-serif"><div style="max-width:520px;margin:0 auto;background:#ffffff;padding:28px;border-radius:10px">__LOGO__<h2 style="margin:18px 0 4px;font-size:20px;color:#1a1816;text-align:center">Sales tax report</h2><p style="margin:0 0 18px;color:#6b665e;font-size:14px;text-align:center">${esc(per)}</p><table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${lines.map(x=>tr(x[0],x[1])).join('')}${tr('Net sales tax collected',money(L.net),1)}</table><p style="margin:18px 0 0;color:#8a857c;font-size:12px;text-align:center">Maro Wood Grill · 1915 South Coast Highway, Laguna Beach, CA · Sent from Maro POS on ${esc(now())}</p></div></div>`;
+  const btn=$('txEmail');btn.disabled=true;btn.textContent='Sending…';
+  try{const tk=await cloudToken();const r=await fetch(CLOUD.url+'/functions/v1/receipt',{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD.key,Authorization:'Bearer '+tk},body:JSON.stringify({to:addr,subject:'Maro Wood Grill sales tax report: '+per,text,html,logo:EMAIL_LOGO,logoW:190})});
+   const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.message||('Email failed ('+r.status+')'));cfg.taxEmail=addr;save('maro.cfg',cfg);toast('Report emailed to '+addr+' ✓',3500)}
+  catch(e){toast('Could not send: '+(e.message||e),5000)}finally{btn.disabled=false;btn.textContent='Email report'}};
  $('txPrint').onclick=async()=>{const R=cfg.rcols||48,P=(a,b)=>pad(a,b,R),line={t:'-'.repeat(R)};
   const rows=[{logo:1},{t:'SALES TAX REPORT',b:1,c:1},{t:fD(L.from)+' '+new Date(L.from).getFullYear()+' - '+fD(L.to-1)+' '+new Date(L.to-1).getFullYear(),c:1},{t:'Printed '+now(),c:1},line,
    {t:P('Checks',String(L.n))},{t:P('Taxable sales',money(L.taxable))},{t:P('Tax-exempt sales',money(L.exempt))},{t:P('Gift certificates sold',money(L.gift))},{t:P('Tax rate',L.rate+'%')},line,
